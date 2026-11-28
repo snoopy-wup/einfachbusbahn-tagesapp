@@ -1,5 +1,6 @@
 /* Reiter ETF: eigene Liste mit Kurs und Tagesveränderung, auf Wunsch Gewinn seit Kauf, Kursverlauf als Diagramm.
-   Beträge bleiben auf dem Handy; an den Dienst geht nur das Börsenkürzel. */
+   Beträge bleiben auf dem Handy; an die Kursquelle gehen nur Börsenkürzel, Suchwort und der eigene Schlüssel.
+   Die Quelle liefert Schlusskurse (je Handelstag einen), keine Kurse im Tagesverlauf. */
 'use strict';
 const Money = {
   /** "10000", "10.000", "10.000,50", "88,33", "88.33"; -1 bei Unsinn */
@@ -47,12 +48,12 @@ const Money = {
   }
 };
 
-const RANGES = [['1d', '1T', '1 Tag'], ['1w', '1W', '1 Woche'], ['1m', '1M', '1 Monat'], ['1y', '1J', '1 Jahr'], ['5y', '5J', '5 Jahre'], ['max', 'Max', 'gesamte Zeit']];
+const RANGES = [['1w', '1W', '1 Woche'], ['1m', '1M', '1 Monat'], ['3m', '3M', '3 Monate'], ['1y', '1J', '1 Jahr'], ['5y', '5J', '5 Jahre'], ['max', 'Max', 'gesamte Zeit']];
 
 function pointLabel(ms, range, long) {
-  const t = VrrApi.localInput(ms), d = t.slice(8, 10), m = t.slice(5, 7), y = t.slice(0, 4), hm = t.slice(11, 16);
-  if (long) return d + '.' + m + '.' + y + (range === '1d' || range === '1w' ? ', ' + hm + ' Uhr' : '');
-  return range === '1d' ? hm : range === '1w' || range === '1m' ? d + '.' + m + '.' : range === '1y' ? m + '/' + y.slice(2) : y;
+  const t = VrrApi.localInput(ms), d = t.slice(8, 10), m = t.slice(5, 7), y = t.slice(0, 4);
+  if (long) return d + '.' + m + '.' + y;
+  return range === '1w' || range === '1m' || range === '3m' ? d + '.' + m + '.' : range === '1y' ? m + '/' + y.slice(2) : y;
 }
 
 /** Liniendiagramm (eine Reihe). Antippen oder Wischen zeigt den Wert an der Stelle. reference: {value, label} */
@@ -157,6 +158,33 @@ App.tabs.etf = function (root) {
   for (const e of list()) quotes[e.symbol] = App.keep.get('quote.' + e.symbol);
 
   const dayChange = q => q && q.data.previousClose ? (q.data.price / q.data.previousClose - 1) * 100 : null;
+  const ask = (e, range) => App.api('quote', { symbol: e.symbol, range, currency: e.currency });
+  const dayText = ms => pointLabel(ms, '1m', true);
+
+  /* ---------- Schlüssel der Kursquelle: einmal eintragen, bleibt auf dem Gerät ---------- */
+  function keyCard(done) {
+    const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false',
+      placeholder: 'Schlüssel hier eintragen', value: Daten.key() });
+    const save = () => {
+      const key = input.value.trim();
+      if (key && !/^[A-Za-z0-9]{8,40}$/.test(key)) return UI.toast('Das sieht nicht nach einem Schlüssel aus. Bitte genau abschreiben oder einfügen.');
+      if (!key && !Daten.key()) return UI.toast('Bitte erst den Schlüssel eintragen.');
+      if (Daten.setKey(key)) done();
+    };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+    return h('div', { class: 'card keycard' },
+      h('p', { class: 'strong' }, 'Kurse einrichten (einmalig)'),
+      h('p', {}, 'Für die Kurse braucht die App einen eigenen kostenlosen Schlüssel von Alpha Vantage (25 Abrufe am Tag).'),
+      h('a', { class: 'btn wide', href: 'https://www.alphavantage.co/support/#api-key', target: '_blank', rel: 'noopener noreferrer' }, 'Kostenlosen Schlüssel holen'),
+      h('label', { class: 'field' }, h('span', {}, 'Schlüssel'), input),
+      h('button', { type: 'button', class: 'btn primary wide', onclick: save }, 'Speichern'),
+      h('p', { class: 'muted small' }, 'Er wird nur auf diesem Gerät gespeichert und geht nur an Alpha Vantage.'));
+  }
+
+  function changeKey() {
+    const o = UI.open('Schlüssel ändern');
+    o.body.append(keyCard(() => UI.close(1, () => { error = ''; paint(); load(); })));
+  }
 
   function summary(entries) {
     let invested = 0, value = 0, today = 0, n = 0, missing = 0;
@@ -194,31 +222,40 @@ App.tabs.etf = function (root) {
   }
 
   function paint() {
-    const entries = list();
+    const entries = list(), key = Daten.key();
     const addButton = h('button', { type: 'button', class: 'btn primary wide big', onclick: add }, icon('plus'), 'ETF hinzufügen');
+    const keyLink = h('button', { type: 'button', class: 'btn wide keylink', onclick: changeKey }, 'Schlüssel ändern');
+    const setup = key ? null : keyCard(() => { paint(); load(); });
     if (!entries.length) {
-      out.replaceChildren(h('div', { class: 'card' }, h('p', { style: 'margin-bottom:12px' },
-        'Noch leer. Suche deinen ETF nach Name, Kürzel oder ISIN. Den investierten Betrag kannst du dazu eintragen, musst du aber nicht.'), addButton));
+      out.replaceChildren(...[setup, key ? h('div', { class: 'card' }, h('p', { style: 'margin-bottom:12px' },
+        'Noch leer. Suche deinen ETF nach Name oder Börsenkürzel. Den investierten Betrag kannst du dazu eintragen, musst du aber nicht.'), addButton) : null,
+        key ? keyLink : null].filter(Boolean));
       return;
     }
     const oldest = state(entries).at;
     out.replaceChildren(...[
+      setup,
       summary(entries),
-      App.standRow(oldest ? App.stand(oldest) : 'Lade Kurse …', load),
+      key ? App.standRow(oldest ? 'Abgerufen: ' + App.stand(oldest).replace('Stand ', '') : error ? 'Keine Kurse' : 'Lade Kurse …', reload) : null,
       h('div', { class: 'card flush list' }, entries.map(row)),
-      addButton,
-      h('p', { class: 'muted small foot' }, 'Prozentwert rechts: Veränderung zum Vortag. Kurse von Yahoo Finance, verzögert und ohne Gewähr. Gewinn ohne Gebühren, Steuern und Ausschüttungen.')
+      key ? addButton : null,
+      h('p', { class: 'muted small foot' }, 'Prozentwert rechts: Veränderung zum Vortag. Schlusskurse von Alpha Vantage (nicht in Echtzeit), ohne Gewähr. Gewinn ohne Gebühren, Steuern und Ausschüttungen.'),
+      key ? keyLink : null
     ].filter(Boolean));
   }
 
+  const reload = () => { Daten.retry(); load(); };
+
   async function load() {
     const me = ++run, entries = list();
+    if (!Daten.key()) return;
     let failed = '';
     await Promise.all(entries.map(async e => {
       try {
-        const q = await App.api('quote', { symbol: e.symbol, range: '1d' });
+        const q = await ask(e, '1m');
         quotes[e.symbol] = q;
         App.keep.set('quote.' + e.symbol, q);
+        if (q.stale) failed = q.error;
       } catch (x) {
         failed = x.message;
       }
@@ -229,21 +266,23 @@ App.tabs.etf = function (root) {
     UI.checkFresh();
   }
 
-  /** Stand der Liste: der älteste Kurs zählt */
+  /** Stand der Liste: der älteste Abruf zählt. Gewarnt wird auch, wenn die Quelle keine neuen Kurse mehr liefert. */
   function state(entries) {
     const stands = entries.map(e => quotes[e.symbol]).filter(Boolean);
+    const old = stands.filter(q => Daten.behind(q.data.time, Date.now()) > 2).sort((a, b) => a.data.time - b.data.time)[0];
     return {
       at: stands.length ? Math.min(...stands.map(q => q.fetched)) : 0,
-      error: error || (stands.some(q => q.stale) ? 'Die Kursquelle antwortet gerade nicht.' : ''),
-      maxAge: 10 * 60000, retry: load
+      error: error || (old ? 'Seit dem ' + dayText(old.data.time) + ' gibt es keinen neuen Kurs.' : ''),
+      maxAge: Infinity, retry: reload
     };
   }
-  App.watch(root, () => list().length ? state(list()) : null);
+  App.watch(root, () => list().length && Daten.key() ? state(list()) : null);
 
   /* ---------- Einzelansicht ---------- */
   function detail(symbol) {
     const o = UI.open(symbol);
     let range = store.get('etf.range', '1m'), seq = 0, confirmRemove = false, current = null;
+    if (!RANGES.some(r => r[0] === range)) range = '1m';
     const entry = () => list().find(e => e.symbol === symbol);
     const head = h('div', { class: 'card' }), chartBox = h('div', { class: 'chartbox' }), own = h('div', {});
     const seg = UI.segmented(RANGES.map(r => [r[0], r[1]]), range, v => {
@@ -260,22 +299,23 @@ App.tabs.etf = function (root) {
       const currency = q ? q.data.currency : cur && cur.currency;
       let changeLine = null;
       if (cur && cur.points.length && price) {
-        const start = range === '1d' && cur.previousClose ? cur.previousClose : cur.points[0][1];
+        const start = cur.points[0][1];
         const diff = price - start, pct = (price / start - 1) * 100;
         changeLine = h('div', { class: Money.trend(pct) }, Money.signed(diff, Money.format(diff, currency, price < 5 ? 4 : 2)) + ' (' + Money.percent(pct) + ') ',
-          h('span', { class: 'muted' }, range === '1d' ? 'zum Vortag' : 'in: ' + RANGES.find(r => r[0] === range)[2]));
+          h('span', { class: 'muted' }, 'in: ' + RANGES.find(r => r[0] === range)[2]));
       }
       head.replaceChildren(...[
         h('div', { class: 'strong' }, e.name),
         h('div', { class: 'big' }, price ? Money.format(price, currency) : '…'),
         changeLine,
-        q && q.data.time ? h('div', { class: 'muted small' }, 'Kurs von ' + pointLabel(q.data.time, '1d', true)) : null
+        q && q.data.time ? h('div', { class: 'muted small' }, 'Schlusskurs vom ' + dayText(q.data.time)) : null
       ].filter(Boolean));
     }
 
     function paintOwn() {
       const e = entry(), q = quotes[symbol];
       if (!e) return;
+      confirmRemove = false;
       const pos = q && Money.position(e, q.data.price);
       const line = (a, b, cls) => h('div', { class: 'kv' }, h('span', { class: 'muted' }, a), h('span', { class: cls || '' }, b));
       const remove = h('button', {
@@ -317,14 +357,15 @@ App.tabs.etf = function (root) {
       const e = entry();
       if (!current || !e) return;
       const d = current.data;
-      const reference = range === '1d' ? (d.previousClose ? { value: d.previousClose, label: 'Vortag' } : null)
-        : e.buyPrice > 0 && d.currency === 'EUR' ? { value: e.buyPrice, label: 'Kaufkurs' } : null;
+      const reference = e.buyPrice > 0 && d.currency === 'EUR' ? { value: e.buyPrice, label: 'Kaufkurs' } : null;
       priceChart(chartBox, d, range, reference);
     }
 
     let chartError = '', drawn = '';
+    const retry = () => { Daten.retry(); load1(); };
     async function load1() {
-      const me = ++seq, key = 'chart.' + symbol + '.' + range;
+      const me = ++seq, key = 'chart.' + symbol + '.' + range, e = entry();
+      if (!e) return;
       if (drawn !== range) { // anderer Zeitraum: sofort den gemerkten Stand zeigen
         current = App.keep.get(key);
         chartError = '';
@@ -333,38 +374,39 @@ App.tabs.etf = function (root) {
         paintHead();
       }
       try {
-        const data = await App.api('quote', { symbol, range });
+        const data = await ask(e, range);
         if (me !== seq || o.closed) return;
         // nur neu zeichnen, wenn sich etwas geändert hat (sonst spränge die angetippte Stelle weg)
         const changed = !current || current.fetched !== data.fetched || !chartBox.querySelector('.chart');
         current = data;
-        chartError = '';
+        chartError = data.stale ? data.error : '';
         App.keep.set(key, data);
-        if (range === '1d') quotes[symbol] = data;
+        quotes[symbol] = data;
         if (changed) {
           draw();
           paintHead();
+          paintOwn();
         }
       } catch (x) {
         if (me !== seq || o.closed) return;
         chartError = x.message;
-        if (!current) chartBox.replaceChildren(UI.empty(x.message, load1));
+        if (!current) chartBox.replaceChildren(UI.empty(x.message, retry));
       }
       UI.checkFresh();
     }
 
-    // Wie alt ein Verlauf beim Dienst höchstens ist: kurz bei "1 Tag", länger bei langen Zeiträumen
-    const MAX_AGE = { '1d': 10, '1w': 15, '1m': 30, '1y': 70, '5y': 130, max: 130 };
-    o.cleanup.push(App.watch(o.body, () => ({
-      at: current ? current.fetched : 0,
-      error: chartError || (current && current.stale ? 'Die Kursquelle antwortet gerade nicht.' : ''),
-      maxAge: MAX_AGE[range] * 60000, retry: load1
-    })));
+    o.cleanup.push(App.watch(o.body, () => {
+      const old = current && Daten.behind(current.data.time, Date.now()) > 2;
+      return {
+        at: current ? current.fetched : 0,
+        error: chartError || (old ? 'Seit dem ' + dayText(current.data.time) + ' gibt es keinen neuen Kurs.' : ''),
+        maxAge: Infinity, retry
+      };
+    }));
     o.cleanup.push(UI.poll(load1, 60000));
     paintOwn();
     UI.calm();
     load1();
-    if (!quotes[symbol]) load().then(() => { if (!o.closed) { paintHead(); paintOwn(); } });
     const onResize = UI.debounce(draw, 200);
     window.addEventListener('resize', onResize);
     o.cleanup.push(() => window.removeEventListener('resize', onResize));
@@ -387,7 +429,7 @@ App.tabs.etf = function (root) {
       h('label', { class: 'field' }, h('span', {}, 'Kurs je Anteil beim Kauf in €'), price),
       hint);
     const now = h('p', { class: 'muted' }, 'Aktueller Kurs wird geholt …');
-    let currency = (quotes[item.symbol] && quotes[item.symbol].data.currency) || '';
+    let currency = (quotes[item.symbol] && quotes[item.symbol].data.currency) || Daten.currency(item.symbol, item.currency);
     let lookup = 0;
 
     const foreignNote = h('div', { class: 'notice' });
@@ -398,13 +440,13 @@ App.tabs.etf = function (root) {
       foreignNote.hidden = !foreign;
       if (foreign) foreignNote.textContent = 'Dieser Handelsplatz rechnet in ' + currency + '. Die Gewinnrechnung geht nur in Euro: Wähle dafür in der Suche möglichst „Xetra“. Den Kurs kannst du trotzdem beobachten.';
     }
-    App.api('quote', { symbol: item.symbol, range: '1d' }).then(q => {
+    ask(item, '1m').then(q => {
       if (o.closed) return;
       quotes[item.symbol] = q;
-      currency = q.data.currency;
-      now.textContent = 'Aktueller Kurs: ' + Money.format(q.data.price, currency);
+      currency = q.data.currency || currency;
+      now.textContent = 'Letzter Schlusskurs: ' + Money.format(q.data.price, currency) + ' (' + dayText(q.data.time) + ')';
       checkCurrency();
-    }).catch(e => { now.textContent = e.message; });
+    }).catch(e => { if (!o.closed) now.textContent = e.message; });
 
     date.addEventListener('change', async () => {
       const me = ++lookup;
@@ -419,7 +461,7 @@ App.tabs.etf = function (root) {
         }
         price.value = comma(Math.round(r.data.price * 10000) / 10000);
         const day = VrrApi.localInput(r.data.time).slice(0, 10);
-        hint.textContent = 'Schlusskurs vom ' + day.split('-').reverse().join('.') + '. Wenn deine Abrechnung einen anderen Kurs nennt, trage diesen ein.';
+        hint.textContent = (r.data.weekly ? 'Wochenschlusskurs vom ' : 'Schlusskurs vom ') + day.split('-').reverse().join('.') + '. Wenn deine Abrechnung einen anderen Kurs nennt, trage diesen ein.';
       } catch (e) {
         if (me === lookup) hint.textContent = e.message + ' Du kannst den Kurs selbst eintragen.';
       }
@@ -427,7 +469,7 @@ App.tabs.etf = function (root) {
 
     const save = h('button', {
       type: 'button', class: 'btn primary wide big', onclick: () => {
-        const entry = { symbol: item.symbol, name: item.name, exchange: item.exchange };
+        const entry = { symbol: item.symbol, name: item.name, exchange: item.exchange, currency: currency === 'GBp' ? 'GBX' : currency };
         const typed = !fields.hidden && (amount.value.trim() || date.value || price.value.trim());
         if (typed) {
           const a = Money.parse(amount.value), p = Money.parse(price.value);
@@ -452,35 +494,46 @@ App.tabs.etf = function (root) {
     checkCurrency();
   }
 
-  /* ---------- Suchen ---------- */
+  /* ---------- Suchen: erst auf Wunsch, jeder Abruf zählt zum Tageslimit ---------- */
   function add() {
     if (list().length >= MAX) return UI.toast('Die Liste ist voll (' + MAX + ' Einträge).');
     const o = UI.open('ETF suchen');
-    const input = h('input', { type: 'search', placeholder: 'Name, Kürzel oder ISIN', autocomplete: 'off', autocorrect: 'off', 'aria-label': 'ETF suchen', enterkeyhint: 'search' });
+    const input = h('input', { type: 'search', placeholder: 'Name oder Kürzel, z. B. EUNL', autocomplete: 'off', autocorrect: 'off', 'aria-label': 'ETF suchen', enterkeyhint: 'search' });
+    const button = h('button', { type: 'button', class: 'btn primary wide searchgo', onclick: () => search() }, icon('search'), 'Suchen');
     const result = h('div', {});
-    const intro = () => h('p', { class: 'muted empty' }, 'Am sichersten findest du deinen ETF über die ISIN aus der Abrechnung, zum Beispiel IE00B4L5Y983.');
+    const note = text => h('p', { class: 'muted empty' }, text);
     let me = 0;
-    result.append(intro());
-    o.body.append(input, result);
+    result.append(note('Gib den Namen oder das Börsenkürzel ein und tippe auf „Suchen“. Die ISIN kennt diese Kursquelle nicht.'));
+    o.body.append(input, button, result);
+    const kind = type => type === 'EQUITY' ? 'Aktie' : type === 'ETF' ? 'ETF' : type ? 'Fonds' : '';
+    const choice = (hit, have) => h('button', { type: 'button', class: 'row', disabled: have.has(hit.symbol), onclick: () => form(hit, null, 2) },
+      h('span', { class: 'grow' }, h('span', { class: 'strong' }, hit.name),
+        h('span', { class: 'sub' }, [hit.exchange, hit.symbol, kind(hit.type), hit.currency, have.has(hit.symbol) ? 'schon in der Liste' : ''].filter(Boolean).join(' · '))),
+      icon('chevron'));
     async function search() {
       const q = input.value.trim(), mine = ++me;
-      if (q.length < 2) return result.replaceChildren(intro());
+      if (q.length < 2) return result.replaceChildren(note('Bitte mindestens zwei Zeichen eingeben.'));
+      if (/^[A-Za-z]{2}[A-Za-z0-9]{9}[0-9]$/.test(q)) return result.replaceChildren(note('Das ist eine ISIN. Diese Kursquelle kennt sie nicht: Nimm den Namen oder das Börsenkürzel von deiner Abrechnung.'));
+      input.blur();
       result.replaceChildren(UI.spinner('Suche …'));
       try {
         const r = await App.api('search', { q });
         if (mine !== me || o.closed) return;
         const have = new Set(list().map(e => e.symbol));
-        result.replaceChildren(r.data.length ? h('div', { class: 'card flush list', style: 'margin-top:12px' }, r.data.map(hit => h('button', {
-          type: 'button', class: 'row', disabled: have.has(hit.symbol),
-          onclick: () => form(hit, null, 2)
-        }, h('span', { class: 'grow' }, h('span', { class: 'strong' }, hit.name),
-          h('span', { class: 'sub' }, [hit.exchange, hit.symbol, hit.type === 'EQUITY' ? 'Aktie' : hit.type === 'ETF' ? 'ETF' : 'Fonds', have.has(hit.symbol) ? 'schon in der Liste' : ''].filter(Boolean).join(' · '))),
-          icon('chevron')))) : UI.empty('Nichts gefunden. Versuche die ISIN oder einen kürzeren Namen.'));
+        // Findet die Suche ein Kürzel nicht für Xetra, lässt es sich trotzdem direkt versuchen
+        const direct = /^[A-Za-z0-9]{2,6}$/.test(q) ? q.toUpperCase() + '.DEX' : '';
+        const extra = direct && !r.data.some(x => x.symbol === direct)
+          ? [h('h3', { class: 'section' }, 'Direkt versuchen'),
+            h('div', { class: 'card flush list' }, choice({ symbol: direct, name: q.toUpperCase(), exchange: 'Xetra', currency: 'EUR' }, have))] : [];
+        result.replaceChildren(...[
+          r.data.length ? h('div', { class: 'card flush list hits' }, r.data.map(hit => choice(hit, have)))
+            : UI.empty('Nichts gefunden. Versuche das Börsenkürzel oder einen kürzeren Namen.'),
+          ...extra]);
       } catch (e) {
-        if (mine === me) result.replaceChildren(UI.empty(e.message, search));
+        if (mine === me && !o.closed) result.replaceChildren(UI.empty(e.message, () => { Daten.retry(); search(); }));
       }
     }
-    input.addEventListener('input', UI.debounce(search, 450));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
     input.focus();
   }
 

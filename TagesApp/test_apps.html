@@ -2,15 +2,19 @@
 <html lang="de">
 <head><meta charset="utf-8"><title>Prüfungen EinfachBus&amp;Bahn und TagesApp</title></head>
 <body>
-<!-- Prüfungen der Rechenlogik im Browser, ohne Internet. Im Projektordner "python -m http.server 8765" starten
-     und http://localhost:8765/TagesApp/test_apps.html öffnen. -->
+<!-- Prüfungen der Rechenlogik und des Datenabrufs im Browser, ohne Internet (Antworten sind nachgestellt).
+     Im Projektordner "python -m http.server 8765" starten und http://localhost:8765/TagesApp/test_apps.html öffnen.
+     Die Abrufprüfungen laufen nur auf dem eigenen Rechner; was sie speichern, räumen sie wieder weg. -->
 <pre id="out">läuft …</pre>
 <script src="../EinfachBusBahn/config.js"></script>
 <script src="../EinfachBusBahn/ui.js"></script>
 <script src="../EinfachBusBahn/vrr-api.js"></script>
-<script src="web/common.js"></script>
-<script src="web/etf.js"></script>
-<script src="web/tv.js"></script>
+<script src="quellen.js"></script>
+<script src="tv-sender.js"></script>
+<script src="daten.js"></script>
+<script src="common.js"></script>
+<script src="etf.js"></script>
+<script src="tv.js"></script>
 <script src="test_apps.js"></script>
 </body>
 </html>

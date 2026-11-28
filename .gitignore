@@ -3,6 +3,8 @@
 /*
 !/.gitignore
 !/README.md
+!/index.html
+!/.nojekyll
 !/EinfachBusBahn/
 !/TagesApp/
 

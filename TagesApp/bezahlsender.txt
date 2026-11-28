@@ -1,6 +1,6 @@
 # Bezahlsender für den TV-Filter "Ohne Bezahlsender".
 # Die Programmdaten sagen nicht, ob ein Sender Geld kostet. Diese Liste ist von Hand erstellt und kann
-# Fehler enthalten: Zeilen einfach ergänzen oder löschen, dann den Dienst neu starten.
+# Fehler enthalten: Zeilen einfach ergänzen oder löschen (die App liest die Datei beim nächsten Start).
 # Ein Sender je Zeile. Groß/klein, Leerzeichen und Punkte sind egal. Stern am Anfang oder Ende = "beliebiger Rest".
 # Alles, was hier nicht steht, gilt als frei empfangbar.
 

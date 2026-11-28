@@ -72,6 +72,7 @@ a { color: var(--accent); }
 .btn.primary { background: var(--accent); color: var(--accent-text); }
 .btn.danger { color: var(--bad); background: transparent; }
 .btn.wide { display: flex; width: 100%; }
+a.btn { text-decoration: none; }
 .btn.big { min-height: 52px; font-size: 19px; }
 .iconbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 12px; color: var(--accent); }
 .iconbtn.on .icon { fill: currentColor; }

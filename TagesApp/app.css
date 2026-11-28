@@ -69,3 +69,12 @@ details.later > div { padding: 0 14px 12px 74px; }
 .mine > .row { flex: 1; min-width: 0; }
 .pickrow .icon { color: var(--muted); }
 .pickrow.on .icon { color: var(--accent); fill: currentColor; }
+
+/* Kursquelle einrichten und ETF suchen */
+.keycard { display: flex; flex-direction: column; gap: 10px; }
+.keycard p { margin: 0; }
+.keycard .field { margin: 0; }
+.keylink { margin-top: 12px; }
+.searchgo { margin-top: 10px; }
+.hits { margin-top: 12px; }
+.keycard .strong { font-weight: 700; font-size: 19px; }

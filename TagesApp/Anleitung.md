@@ -1,16 +1,42 @@
 # EinfachBus&Bahn und TagesApp
 
-Stand: 28.11.2026. Zwei private Web-Apps, ohne Anmeldung, ohne PIN, ohne Sperren.
+Stand: 28.11.2026. Zwei Web-Apps ohne Anmeldung, ohne PIN, ohne Sperren. **Beide laufen ohne eigenen PC:** Die Seiten liegen bei GitHub Pages, das iPhone holt die Daten selbst bei den Quellen.
 
-| App | Was sie kann | Was sie braucht |
+| App | Was sie kann | Adresse |
 |---|---|---|
-| **EinfachBus&Bahn** (Ordner `EinfachBusBahn`) | Verbindungen und Abfahrten im VRR, im Browser | nur Internet |
-| **TagesApp** (Ordner `TagesApp`) | Nachrichten, ETF, Bus & Bahn, Fernsehen auf dem iPhone | diesen PC, eingeschaltet, und dasselbe WLAN |
+| **TagesApp** | Nachrichten, ETF, Bus & Bahn, Fernsehen | <https://snoopy-wup.github.io/einfachbusbahn-tagesapp/TagesApp/> |
+| **EinfachBus&Bahn** | Verbindungen und Abfahrten im VRR | <https://snoopy-wup.github.io/einfachbusbahn-tagesapp/EinfachBusBahn/> |
+
+Beide zur Auswahl: <https://snoopy-wup.github.io/einfachbusbahn-tagesapp/>
+
+## Auf das iPhone bringen
+
+1. Die Adresse in **Safari** öffnen.
+2. Teilen-Taste → **Zum Home-Bildschirm** → Hinzufügen.
+3. Ab jetzt die App **über das neue Symbol** starten und dort alles eintragen. Das iPhone speichert für das Symbol getrennt von Safari.
+
+Es geht im WLAN und unterwegs. Ohne Netz startet die TagesApp mit dem letzten Stand und zeigt die Warnung „Keine Aktualisierung“.
+Wer früher die Fassung vom PC genutzt hat, trägt ETFs, Sender und Orte neu ein (neue Adresse).
+
+## ETF-Kurse einrichten (einmalig)
+
+Die Kurse kommen von **Alpha Vantage**. Dafür braucht es einen eigenen kostenlosen Schlüssel:
+
+1. Im Reiter **ETF** auf „Kostenlosen Schlüssel holen“ tippen und das Formular beim Anbieter ausfüllen.
+2. Den angezeigten Schlüssel kopieren, in der App einfügen, **Speichern**.
+
+Der Schlüssel bleibt auf dem iPhone und geht nur an Alpha Vantage. Bitte nicht in die Dateien auf GitHub schreiben.
+
+Was diese Quelle kann und was nicht:
+
+- **Schlusskurse**, einer je Handelstag. Keine Kurse im Tagesverlauf, kein Diagramm „1 Tag“.
+- **25 Abrufe am Tag.** Je ETF etwa einer pro Handelstag, die Zeiträume 1 Jahr und länger je ETF einer zusätzlich pro Tag, jede Suche einer.
+- Suche mit **Name oder Börsenkürzel** (z. B. `EUNL`), **nicht mit ISIN**. Unter „Direkt versuchen“ lässt sich ein Xetra-Kürzel auch ohne Treffer hinzufügen.
+- **Noch nicht mit einem echten Schlüssel geprüft**, ob die Quelle die gewünschten Xetra-ETFs liefert.
 
 ## EinfachBus&Bahn benutzen
 
-Am PC: `EinfachBusBahn\index.html` doppelt anklicken.
-Am iPhone (im WLAN zu Hause): die Adresse der TagesApp (unten) mit `/einfachbusbahn/` dahinter.
+Dasselbe steht in der TagesApp im Reiter **Bus & Bahn**.
 
 - **Verbindung:** „Von“ und „Nach“ antippen und lostippen. Sobald beides gewählt ist, wird gesucht.
 - **Jetzt / Abfahrt / Ankunft:** für eine eigene Zeit Datum und Uhrzeit wählen, dann „Verbindung suchen“.
@@ -26,60 +52,16 @@ Darüber tippt man wie bisher frei eine Haltestelle, Straße oder ein Ziel ein.
 - Oder bei der Suche den **Stern** antippen: Der Ort kommt auf den nächsten freien Platz.
 - **„Meine Orte“** (unter der Suche): ändern, umbenennen, leeren, Reihenfolge.
 - Bei den Abfahrten erscheinen die gespeicherten Haltestellen als Schnellwahl.
-- Die Orte liegen auf dem Gerät. „Mein Standort“ geht nur, wenn die App über `https` (oder direkt am PC) läuft.
+- Die Orte liegen auf dem Gerät. Für „Mein Standort“ fragt das iPhone nach der Erlaubnis.
 - Der Stern bei „Meine Strecken“ merkt wie bisher ganze Strecken.
-
-## TagesApp auf das iPhone bringen
-
-### 1. Am PC starten
-
-`TagesApp\TagesApp starten.cmd` doppelt anklicken. Das Fenster offen lassen. Es nennt die Adresse für das iPhone.
-Probe am PC: <http://localhost:8780>
-
-### 2. Am iPhone öffnen
-
-1. Das iPhone muss im **gleichen WLAN** wie der PC sein.
-2. In **Safari** eine der beiden Adressen aus dem Fenster öffnen: `http://<Name-des-PCs>.local:8780`
-   oder, wenn das nicht lädt, die Zahlen-Adresse.
-3. Teilen-Taste → **Zum Home-Bildschirm** → Hinzufügen. Ab jetzt startet die TagesApp wie eine App.
-
-**Bei einer Adresse bleiben:** Das iPhone speichert ETFs, Sender und Haltestellen je Adresse. Bei einer anderen Adresse trägt man sie neu ein.
-Wer die Zahlen-Adresse nutzt, sollte dem PC im Router eine feste Adresse geben.
-
-**Firewall:** Fragt Windows beim Start, nur „Private Netzwerke“ erlauben.
-
-**Wer kann zugreifen?** Jedes Gerät im eigenen Netz kann die Seite öffnen. Der Dienst gibt nur öffentliche Daten aus, deine Eintragungen bleiben auf dem iPhone.
-Anfragen von außerhalb privater Netze weist er ab.
-
-### Was zu Hause im WLAN nicht geht
-
-Die Adresse beginnt mit `http`. Deshalb:
-
-- **Unterwegs** lässt sich die TagesApp nicht nutzen.
-- Ohne laufenden PC **startet sie nicht**.
-- „Mein Standort“ geht nicht, „Haltestellen in der Nähe“ fehlt (das iPhone gibt den Standort nur an `https`-Seiten).
-
-### 3. Dauerbetrieb
-
-Die TagesApp braucht den PC eingeschaltet (nicht im Ruhezustand) und den laufenden Dienst. Start mit Windows:
-Windows-Taste + R, `shell:startup` eingeben, dort eine neue Verknüpfung anlegen mit diesem Ziel:
-
-```
-"<Ordner>\TagesApp\TagesApp starten.cmd"
-```
-
-In den Eigenschaften der Verknüpfung bei **Ausführen** „Minimiert“ wählen.
 
 ## TagesApp benutzen
 
-- **Nachrichten:** oben die Quelle wählen. Antippen öffnet die ganze Meldung beim Anbieter.
-- **ETF:** „ETF hinzufügen“, am besten mit der ISIN suchen und **Xetra** wählen. Betrag, Kaufdatum und Kaufkurs sind freiwillig; mit ihnen zeigt die App Wert und Gewinn. Antippen zeigt das Diagramm (1 Tag bis gesamte Zeit); mit dem Finger darüberfahren zeigt einzelne Werte.
-- **Bus & Bahn:** wie EinfachBus&Bahn.
+- **Nachrichten:** oben die Quelle wählen: tagesschau, NRW, Wirtschaft, Deutsche Welle, heise online. Antippen öffnet die ganze Meldung beim Anbieter.
+- **ETF:** „ETF hinzufügen“, suchen und möglichst **Xetra** wählen. Betrag, Kaufdatum und Kaufkurs sind freiwillig; mit ihnen zeigt die App Wert und Gewinn. Antippen zeigt das Diagramm (1 Woche bis gesamte Zeit); mit dem Finger darüberfahren zeigt einzelne Werte.
 - **TV:** Jetzt, 20:15, 22:00 oder eigene Uhrzeit, heute oder morgen. „Sender wählen“ legt Auswahl und Reihenfolge fest. Antippen zeigt Beschreibung und spätere Sendungen.
   **Bezahlsender Mit / Ohne:** „Ohne“ blendet Bezahlsender in der Liste und bei „Sender wählen“ aus; die Auswahl bleibt erhalten.
-  Welche Sender als Bezahlsender gelten, steht in `TagesApp\bezahlsender.txt`. Die Liste ist von Hand erstellt und kann Fehler enthalten.
-
-Bus & Bahn fragt den VRR direkt.
+  Welche Sender als Bezahlsender gelten, steht in `TagesApp/bezahlsender.txt`. Die Liste ist von Hand erstellt und kann Fehler enthalten.
 
 ### Warnung „Keine Aktualisierung“
 
@@ -88,16 +70,30 @@ Wird nicht mehr aktualisiert, erscheint **oben auf der angezeigten Seite** ein b
 | Fall | Warnung |
 |---|---|
 | Handy ohne Netz | sofort: „Kein Datenempfang“ |
-| PC nicht erreichbar | nach spätestens etwa 30 Sekunden (Nachrichten, ETF, TV) |
 | Quelle oder VRR antwortet nicht | beim nächsten misslungenen Abruf |
-| lange nichts Neues | Bus & Bahn 3 Minuten, ETF 10 Minuten, Nachrichten 12 Minuten, TV 8 Stunden |
-| Liste, die nicht von selbst lädt (nach „Früher“/„Später“ oder für eine spätere Zeit) | nach 10 Minuten |
+| lange nichts Neues | Bus & Bahn 3 Minuten, Nachrichten 12 Minuten, TV 8 Stunden |
+| ETF: mehr als zwei Handelstage kein neuer Kurs, oder Tageslimit erreicht | mit Datum bzw. Hinweis |
+| Bus-&-Bahn-Liste, die nicht von selbst lädt (nach „Früher“/„Später“ oder für eine spätere Zeit) | nach 10 Minuten |
 
 Sobald wieder Daten kommen, verschwindet der Balken.
 
+## Datenquellen
+
+| Wofür | Quelle | Abruf | Was dazu bekannt ist |
+|---|---|---|---|
+| Nachrichten | tagesschau.de | höchstens alle 5 Minuten je Ausgabe | Laut Beschreibung eines Gemeinschaftsprojekts privat und nicht kommerziell erlaubt, Veröffentlichen nicht, höchstens 60 Abrufe je Stunde |
+| Nachrichten | dw.com, heise.de | höchstens alle 5 Minuten | Bedingungen nicht geprüft |
+| Fernsehen | epg.pw | je Sender alle 3 Stunden | Nur persönlicher Gebrauch. Der Betreiber nennt die Daten „zu Testzwecken“ und maschinell aufbereitet |
+| ETF | alphavantage.co | siehe oben | eigener Schlüssel, Bedingungen des Anbieters |
+| Bus & Bahn | VRR | laufend, mit Grenze | siehe unten |
+
+Die frühere Fassung nutzte weitere Quellen (Deutschlandfunk, ZDFheute, WZ, Yahoo Finance, free-epg.de). Sie erlauben den Abruf direkt aus dem Browser nicht.
+
+**Was nach außen geht:** Jede Quelle sieht die Netzadresse des iPhones. Alpha Vantage bekommt außerdem Börsenkürzel, Suchwort und Schlüssel, epg.pw die Nummern der gewählten Sender, der VRR die Suchen. Beträge, gemerkte Orte und Listen bleiben auf dem Gerät. GitHub liefert die Seiten aus.
+
 ## VRR-Nutzungsvereinbarung (gilt für Bus & Bahn in beiden Apps)
 
-Ausgerichtet auf die [„Nutzungsvereinbarung API“](https://www.opendata-oepnv.de/ht/en/standards/nutzungsvereinbarung-api) (Version 1.0, 16.04.2018). **Eine Zusage des VRR liegt noch nicht vor**; den Zugang beantragt man per Mail mit Projektbeschreibung an `opendata-oepnv@vrr.de`.
+Ausgerichtet auf die [„Nutzungsvereinbarung API“](https://www.opendata-oepnv.de/ht/en/standards/nutzungsvereinbarung-api) (Version 1.0, 16.04.2018). **Eine Zusage des VRR liegt noch nicht vor**, die Seiten sind aber öffentlich erreichbar. Den Zugang beantragt man per Mail mit Projektbeschreibung an `opendata-oepnv@vrr.de`.
 
 | Vorgabe | So macht es die App |
 |---|---|
@@ -106,7 +102,7 @@ Ausgerichtet auf die [„Nutzungsvereinbarung API“](https://www.opendata-oepnv
 | § 6.2 gegen Massenabruf | Suche erst ab 3 Zeichen; höchstens 30 Anfragen je Minute und 600 je Stunde pro Gerät |
 | §§ 6.2, 7.3 Abschalten, Löschen | Abschalter: Die Fahrplanauskunft stoppt und löscht die gespeicherten Fahrplandaten (auch „Meine Orte“), sobald das Gerät die neue Einstellung geladen hat |
 
-**Einstellungen** stehen in `EinfachBusBahn\config.js`:
+**Einstellungen** stehen in `EinfachBusBahn/config.js`:
 
 | Eintrag | Bedeutung |
 |---|---|
@@ -117,22 +113,29 @@ Ausgerichtet auf die [„Nutzungsvereinbarung API“](https://www.opendata-oepnv
 
 Noch offen: zugewiesener Server, ob der Browser direkt abfragen darf (§ 3.2; sonst ist ein eigener Zwischenserver nötig), Logo und Link des VRR.
 
-## Quellen anpassen
+## Ändern und abschalten
 
-`TagesApp\quellen.json` (nach Änderungen den Dienst neu starten): weitere Nachrichtenfeeds (RSS) mit `id`, `name`, `url`; `tv` ist die Adresse der Programmdatei (XMLTV).
+- Eine Änderung, die auf GitHub im Zweig `main` ankommt, ist nach wenigen Minuten online.
+- `TagesApp/quellen.js`: Nachrichtenquellen. Neue Adressen müssen den Abruf aus dem Browser erlauben und zusätzlich in `TagesApp/index.html` stehen.
+- `TagesApp/tv-sender.js`: Sender und ihre Nummern bei epg.pw.
+- Alles offline nehmen: bei GitHub im Projekt unter **Settings → Pages** die Veröffentlichung beenden.
 
 ## Grenzen
 
 - **Nicht auf einem echten iPhone geprüft.** Geprüft im Browser am PC in iPhone-Größe.
-- Alle Quellen sind nur für den privaten Gebrauch gedacht. Für den VRR siehe oben. Für Yahoo Finance (Kurse verzögert), free-epg.de (Betreiber unbekannt) und die Nachrichtenfeeds sind die Nutzungsbedingungen **nicht geklärt**. Jede Quelle kann sich ändern oder ausfallen.
+- Alle Quellen sind nur für den privaten Gebrauch gedacht. Jede kann sich ändern oder ausfallen.
+- Das Programm von epg.pw kann Lücken oder falsche Zeiten haben. Die große Gesamtdatei der Quelle war am 28.11.2026 um 8 Stunden verschoben; die App nutzt deshalb den Abruf je Sender, dessen Zeiten dabei stimmten.
 - Gewinnrechnung ohne Gebühren, Steuern und Ausschüttungen, nur bei Kursen in Euro.
 - Eintragungen liegen nur auf dem Gerät. Wird die App vom Home-Bildschirm gelöscht, sind sie weg.
 - Für den VRR-Teil führt der Browser ein Skript vom VRR-Server aus (anders erlaubt die Auskunft keinen Abruf).
 
-## Prüfen (nach Änderungen)
+## Am PC ansehen und prüfen (nach Änderungen)
+
+Im Projektordner:
 
 ```powershell
-python TagesApp\test_server.py
+python -m http.server 8765 --bind 127.0.0.1
 ```
 
-Rechenlogik im Browser: im Projektordner `python -m http.server 8765 --bind 127.0.0.1` starten und `http://localhost:8765/TagesApp/test_apps.html` öffnen.
+- App: <http://localhost:8765/TagesApp/>
+- Prüfungen: <http://localhost:8765/TagesApp/test_apps.html> (müssen alle bestehen)

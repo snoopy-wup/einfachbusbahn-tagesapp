@@ -156,5 +156,173 @@
   eq('Sommer', TvLogic.time(0, '20:15', Date.parse('2027-07-01T10:00:00Z')), Date.parse('2027-07-01T20:15:00+02:00') / 1000);
   eq('Tag der Zeitumstellung', TvLogic.time(1, '20:15', Date.parse('2027-03-27T12:00:00+01:00')), Date.parse('2027-03-28T20:15:00+02:00') / 1000);
 
-  document.getElementById('out').textContent = (failed.length ? failed.length + ' FEHLER von ' + count + '\n' + failed.join('\n') : 'Alle ' + count + ' Prüfungen bestanden');
+  /* ---------- Datenabruf ohne eigenen Rechner (daten.js) ---------- */
+  const D = Daten;
+
+  /* Nachrichten lesen */
+  const rss = '<?xml version="1.0"?><rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>' +
+    '<item><title>Alt &amp; gut</title><link>https://example.org/a</link><description><![CDATA[<p>Ein <b>Satz</b>.</p><p>Zwei.</p><script>x()</' + 'script>]]></description><pubDate>Fri, 27 Nov 2026 10:00:00 +0100</pubDate></item>' +
+    '<item><title>Neu</title><link>https://example.org/b</link><dc:date>2026-11-28T09:00:00Z</dc:date></item>' +
+    '<item><title>Doppelt</title><link>https://example.org/b</link></item>' +
+    '<item><title>Böse</title><link>javascript:alert(1)</link></item>' +
+    '<item><title></title><link>https://example.org/c</link></item></channel></rss>';
+  const feed = D.parseFeed(rss);
+  eq('RSS: neueste zuerst, ohne Doppelte und fremde Adressen', feed.map(i => i.title), ['Neu', 'Alt & gut']);
+  eq('RSS: nur Text', feed[1].teaser, 'Ein Satz. Zwei.');
+  eq('RSS: Zeit', feed[1].date, Date.parse('2026-11-27T10:00:00+01:00'));
+  const atom = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title type="html"><![CDATA[Titel]]></title>' +
+    '<link rel="self" href="https://example.org/self"/><link href="https://example.org/x"/><published>2026-11-28T14:35:00+01:00</published><summary type="html"><![CDATA[Kurz]]></summary></entry></feed>';
+  eq('Atom', D.parseFeed(atom).map(i => [i.title, i.link, i.teaser, i.date]), [['Titel', 'https://example.org/x', 'Kurz', Date.parse('2026-11-28T14:35:00+01:00')]]);
+  let bad = '';
+  try { D.parseFeed('<html><body>Fehlerseite'); } catch (e) { bad = e.message; }
+  eq('kein Feed', bad.includes('nichts Lesbares'), true);
+  eq('lange Texte gekürzt', D.plainText('Wort '.repeat(100), 20), 'Wort Wort Wort Wort …');
+
+  /* Fernsehprogramm */
+  const epg = (hm, title, desc, day = '28') => ({ start_date: '2026-11-' + day + 'T' + hm + ':00+00:00', title, desc });
+  const tvs = D.tvShows([[epg('19:15', 'Film', 'Teil 1\\n\\nTeil 2'), epg('19:00', 'News \\/ Wetter', '')], [epg('19:15', 'Film', 'Teil 1'), epg('20:45', 'Spät', 'x'.repeat(380) + ' abgeschnitt')]]);
+  eq('Programm sortiert, ohne Doppelte', tvs.map(s => s[2]), ['News / Wetter', 'Film', 'Spät']);
+  eq('Ende = nächster Beginn, zuletzt eine Stunde', tvs.map(s => (s[1] - s[0]) / 60), [15, 90, 60]);
+  eq('abgeschnittener Text', tvs[2][3].endsWith('x …'), true);
+  eq('Lücke wird nicht stundenlang', D.tvShows([[epg('00:00', 'A', ''), epg('23:00', 'B', '')]])[0][1] - Date.parse('2026-11-28T00:00:00Z') / 1000, 7200);
+  eq('Tage am Tag', D.tvDays(at('15:00')), ['20261128']);
+  eq('Tage nachts', D.tvDays(Date.parse('2026-11-29T00:30:00+01:00')), ['20261128', '20261129']);
+  const paid = D.payList('\uFEFF# Kommentar\nSky*\n*myTeamTV\nEurosport 2\n\n');
+  eq('Bezahlsender', ['SKY Sport F1', 'Sport 3 - myTeamTV', 'Eurosport 2', 'Eurosport 1', 'ZDF'].map(paid), [true, true, true, false, false]);
+  eq('Standardsender alle bekannt', TV_DEFAULT.filter(n => !Object.keys(TV_SENDER).some(x => D.channelKey(x) === D.channelKey(n))), []);
+
+  /* Kurse */
+  const daily = days => ({ 'Meta Data': {}, 'Time Series (Daily)': Object.fromEntries(days.map(([d, c]) => [d, { '4. close': String(c) }])) });
+  eq('Kursreihe', D.parseSeries(daily([['2026-11-27', '101.5000'], ['2026-11-26', '100.0000']])).map(p => p[1]), [100, 101.5]);
+  let none = '';
+  try { D.parseSeries({}); } catch (e) { none = e.message; }
+  eq('leere Reihe', none.includes('keine Kurse'), true);
+  eq('erwarteter Handelstag', [D.expectedDay(at('12:00')), D.expectedDay(Date.parse('2026-11-30T12:00:00+01:00')), D.expectedDay(Date.parse('2026-11-30T23:30:00+01:00')), D.expectedDay(Date.parse('2026-12-02T09:00:00+01:00'))],
+    ['2026-11-27', '2026-11-27', '2026-11-30', '2026-12-01']);
+  const noon = d => Date.parse(d + 'T12:00:00Z');
+  eq('Rückstand', [D.behind(noon('2026-11-27'), at('12:00')), D.behind(noon('2026-11-24'), at('12:00'))], [0, 3]);
+  const week = [[noon('2026-11-20'), 1], [noon('2026-11-23'), 2], [noon('2026-11-27'), 3]];
+  eq('Kurs zum Datum', [D.closeAt(week, '2026-11-21')[1], D.closeAt(week, '2026-11-23')[1], D.closeAt(week, '2026-11-28'), D.closeAt(week, '2026-10-01')], [2, 2, null, null]);
+  const found = D.parseSearch({ bestMatches: [
+    { '1. symbol': 'ABC.LON', '2. name': 'A', '3. type': 'ETF', '4. region': 'United Kingdom', '8. currency': 'GBX' },
+    { '1. symbol': 'ABC.DEX', '2. name': 'B', '3. type': 'ETF', '4. region': 'XETRA', '8. currency': 'EUR' },
+    { '1. symbol': 'IDX', '2. name': 'C', '3. type': 'Index', '4. region': 'US', '8. currency': 'USD' },
+    { '1. symbol': '<x>', '2. name': 'D', '3. type': 'Equity', '4. region': 'US', '8. currency': 'USD' }] });
+  eq('Suche: Xetra zuerst, nur Wertpapiere', found.map(h => [h.symbol, h.exchange, h.currency]), [['ABC.DEX', 'Xetra', 'EUR'], ['ABC.LON', 'London', 'GBp']]);
+  const burst = 'Thank you! Please consider spreading out your free API requests more sparingly (1 request per second). Premium lifts the free key rate limit (25 requests per day).';
+  const day = 'We have detected your API key as XXXX and our standard API rate limit is 25 requests per day. Please subscribe to any of the premium plans.';
+  eq('Meldungen der Kursquelle', [burst, day, 'This is a premium endpoint.', 'the parameter apikey is invalid or missing.', 'Invalid API call. Please retry'].map(t => [D.quoteError(t).daily, D.quoteError(t).message.split(' ').slice(0, 3).join(' ')]),
+    [[false, 'Zu viele Abrufe'], [true, 'Das Tageslimit der'], [false, 'Dieser Abruf ist'], [false, 'Der Schlüssel wird'], [false, 'Zu diesem Kürzel']]);
+
+  /* Abrufe mit nachgestellten Antworten: sparsam, mit altem Stand bei Störungen */
+  async function online() {
+    if (!['', 'localhost', '127.0.0.1'].includes(location.hostname)) return;
+    const own = () => Object.keys(localStorage).filter(k => /^(cache\.d\.|etf\.|tv\.)/.test(k));
+    const keep = new Map(own().map(k => [k, localStorage.getItem(k)]));
+    own().forEach(k => localStorage.removeItem(k));
+    const real = { fetch: D.fetch, now: D.now, gap: D.gap };
+    let clock = at('12:00'), calls = [], broken = false, quoteNote = null;
+    D.now = () => clock;
+    D.gap = 0;
+    D.fetch = async url => {
+      calls.push(url);
+      if (broken) throw new TypeError('Failed to fetch');
+      const u = new URL(url, location.href);
+      const reply = body => ({ ok: true, json: async () => body, text: async () => body });
+      if (u.pathname.endsWith('bezahlsender.txt')) return reply('Sky*\n');
+      if (u.host === 'www.tagesschau.de') return reply(rss);
+      if (u.host === 'epg.pw') return reply({ epg_list: [epg('10:00', 'Vormittag', ''), epg('19:15', 'Abend ' + u.searchParams.get('channel_id'), '')] });
+      if (quoteNote) return reply({ Information: quoteNote });
+      if (u.searchParams.get('function') === 'TIME_SERIES_WEEKLY') return reply({ 'Weekly Time Series': { '2020-01-03': { '4. close': '50' }, '2026-11-20': { '4. close': '99' }, '2026-11-27': { '4. close': '101' } } });
+      return reply(daily([['2026-11-25', 98], ['2026-11-26', 100], ['2026-11-27', 101]]));
+    };
+    const count = () => { const n = calls.length; calls = []; return n; };
+    const problem = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
+    try {
+      D.reset();
+      let n = await D.api('news', { source: 'tagesschau' });
+      eq('Nachrichten geholt', [n.data.length, n.stale, count()], [2, false, 1]);
+      await D.api('news', { source: 'tagesschau' });
+      D.reset();
+      await D.api('news', { source: 'tagesschau' });
+      eq('5 Minuten kein neuer Abruf, auch nach Neustart', count(), 0);
+      clock += 6 * 60000;
+      broken = true;
+      n = await D.api('news', { source: 'tagesschau' });
+      eq('Störung: alter Stand mit Hinweis', [n.stale, n.data.length, n.fetched, n.error.length > 0], [true, 2, at('12:00'), true]);
+      count();
+      await D.api('news', { source: 'tagesschau' });
+      eq('nach Fehlschlag kurz warten', count(), 0);
+      broken = false;
+      D.retry();
+      n = await D.api('news', { source: 'tagesschau' });
+      eq('Neu laden holt wieder', [n.stale, count()], [false, 1]);
+      eq('Störung ohne alten Stand', (broken = true, await problem(() => D.api('news', { source: 'dw' }))), 'Die Nachrichtenquelle antwortet gerade nicht.');
+      broken = false;
+      D.reset();
+      count();
+
+      let t = await D.api('tv', { channels: 'Das Erste|zdf_neo|Gibtsnicht' });
+      eq('Programm: Sender gefunden', t.channels.map(c => [c.name, c.found, c.shows.length]), [['Das Erste', true, 2], ['zdf_neo', true, 2], ['Gibtsnicht', false, 0]]);
+      eq('Programm: ein Abruf je Sender und die Liste', [count(), t.error], [3, '']);
+      await D.api('tv', { channels: 'Das Erste|zdf_neo' });
+      eq('Programm gemerkt', count(), 0);
+      eq('gemerkter Stand sofort', D.tvSaved(['Das Erste']).channels[0].shows.length, 2);
+      clock += 4 * 3600000;
+      broken = true;
+      t = await D.api('tv', { channels: ['Das Erste', 'zdf_neo'] });
+      eq('Programm bei Störung: alter Stand und Meldung', [t.channels[0].shows.length > 0, t.error, t.fetched < clock - 3600000], [true, 'Das Fernsehprogramm konnte nicht geladen werden.', true]);
+      broken = false;
+      D.retry();
+      await D.api('tv', { channels: ['ZDF'] });
+      eq('abgewählte Sender vergessen', Object.keys(localStorage).filter(k => k.startsWith('cache.d.tv.')).length, 1);
+      eq('Senderliste', (await D.api('tv/channels')).pay.every(x => x.toLowerCase().startsWith('sky')), true);
+
+      D.reset();
+      count();
+      clock = at('12:00');
+      eq('ohne Schlüssel', await problem(() => D.api('quote', { symbol: 'ABC.DEX', range: '1m' })), 'Für die Kurse fehlt noch der Schlüssel.');
+      eq('ohne Schlüssel kein Abruf', count(), 0);
+      D.setKey('PRUEFSCHLUESSEL1');
+      let q = await D.api('quote', { symbol: 'ABC.DEX', range: '1m' });
+      eq('Kurs und Vortag', [q.data.price, q.data.previousClose, q.data.currency, q.data.points.length], [101, 100, 'EUR', 3]);
+      eq('Schlüssel geht nur an die Kursquelle', calls.every(u => u.startsWith(QUELLEN.kurse) === u.includes('PRUEFSCHLUESSEL1')), true);
+      count();
+      clock = Date.parse('2026-11-30T11:00:00+01:00');
+      await D.api('quote', { symbol: 'ABC.DEX', range: '3m' });
+      eq('Wochenende und Montagvormittag: kein neuer Abruf', count(), 0);
+      clock = Date.parse('2026-11-30T23:30:00+01:00');
+      await D.api('quote', { symbol: 'ABC.DEX', range: '1m' });
+      clock += 3600000;
+      await D.api('quote', { symbol: 'ABC.DEX', range: '1m' });
+      eq('neuer Handelstag: ein Abruf, dann Ruhe', count(), 1);
+      q = await D.api('quote', { symbol: 'ABC.DEX', range: 'max' });
+      eq('lange Zeiträume aus Wochenkursen', [q.data.points.map(p => p[1]), q.data.price, count()], [[50, 99, 101], 101, 1]);
+      let c = await D.api('close', { symbol: 'ABC.DEX', date: '2026-11-26' });
+      eq('Kaufkurs aus Tageskursen', [c.data.price, c.data.weekly], [100, false]);
+      c = await D.api('close', { symbol: 'ABC.DEX', date: '2019-12-30' });
+      eq('alter Kaufkurs aus Wochenkursen', [c.data.price, c.data.weekly, count()], [50, true, 0]);
+      quoteNote = day;
+      eq('Tageslimit gemeldet', (await problem(() => D.api('quote', { symbol: 'NEU.DEX', range: '1m' }))).startsWith('Das Tageslimit'), true);
+      count();
+      eq('danach Pause ohne Abruf', [(await problem(() => D.api('search', { q: 'welt' }))).startsWith('Das Tageslimit'), count()], [true, 0]);
+      clock += 2 * 3600000;
+      quoteNote = null;
+      D.retry();
+      eq('nach der Pause wieder', (await D.api('quote', { symbol: 'NEU.DEX', range: '1m' })).data.price, 101);
+    } finally {
+      Object.assign(D, real);
+      D.reset();
+      own().forEach(k => localStorage.removeItem(k));
+      keep.forEach((v, k) => localStorage.setItem(k, v));
+    }
+  }
+
+  const report = () => {
+    document.getElementById('out').textContent = (failed.length ? failed.length + ' FEHLER von ' + count + '\n' + failed.join('\n') : 'Alle ' + count + ' Prüfungen bestanden');
+  };
+  online().then(report, e => {
+    failed.push('Abbruch: ' + (e && e.stack || e));
+    report();
+  });
 })();

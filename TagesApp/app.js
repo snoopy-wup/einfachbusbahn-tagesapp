@@ -51,10 +51,5 @@
     else if (hidden && Date.now() - hidden > 60000 && !document.documentElement.classList.contains('ov-open')) views[active].show();
   });
 
-  // Alle 20 Sekunden nachsehen, ob der PC noch antwortet
-  App.link.again.add(() => { if (active !== 'vrr') views[active].show(); });
-  UI.poll(App.ping, 20000);
-  App.ping();
-
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

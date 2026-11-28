@@ -30,13 +30,14 @@ const TvLogic = {
 
 const TV_DEFAULT = ['Das Erste', 'ZDF', 'WDR', 'RTL', 'SAT.1', 'ProSieben', 'VOX', 'Kabel Eins', 'ARTE', '3sat', 'zdf_neo', 'RTLZWEI'];
 /** Gleicher Sender trotz anderer Schreibweise ("zdf_neo" und "ZDFneo") */
-const tvKey = n => n.toLowerCase().replace(/[^a-z0-9äöüß+]/g, '');
+const tvKey = n => Daten.channelKey(n);
 
 App.tabs.tv = function (root) {
   const { h, store, icon } = UI;
   const mine = () => store.get('tv.channels', TV_DEFAULT);
   let day = 0, slot = 'now', custom = store.get('tv.custom', '18:00');
-  let guide = App.keep.get('tv'), error = '', run = 0, retry = null;
+  let guide = Daten.tvSaved(mine()), error = '', run = 0, busy = false;
+  const reload = () => { Daten.retry(); load(); };
 
   const timeInput = h('input', { type: 'time', value: custom, 'aria-label': 'Uhrzeit', style: 'margin-bottom:12px' });
   const daySeg = UI.segmented([[0, 'Heute'], [1, 'Morgen']], day, v => {
@@ -86,10 +87,10 @@ App.tabs.tv = function (root) {
   function paint() {
     const choose = h('button', { type: 'button', class: 'btn wide', onclick: pick }, icon('list'), 'Sender wählen');
     if (!guide || !guide.channels.some(c => c.shows.length)) {
-      if (error) out.replaceChildren(UI.empty(error, load), choose);
-      else if (guide && !guide.loading && mine().length === 0) out.replaceChildren(UI.empty('Noch keine Sender gewählt.'), choose);
-      else if (guide && !guide.loading && guide.fetched) out.replaceChildren(UI.empty('Für deine Sender gibt es gerade keine Sendungen.', load), choose);
-      else out.replaceChildren(UI.spinner('Das Programm wird geladen. Beim ersten Mal dauert das etwas …'));
+      if (error) out.replaceChildren(UI.empty(error, reload), choose);
+      else if (!mine().length) out.replaceChildren(UI.empty('Noch keine Sender gewählt.'), choose);
+      else if (guide && !busy) out.replaceChildren(UI.empty('Für deine Sender gibt es gerade keine Sendungen.', reload), choose);
+      else out.replaceChildren(UI.spinner('Das Programm wird geladen …'));
       return;
     }
     const t = chosen(), skip = slot === 'now' ? 0 : 600;
@@ -112,12 +113,12 @@ App.tabs.tv = function (root) {
           next ? h('span', { class: 'sub next-show' }, 'Danach ' + VrrApi.hm(next[0] * 1000) + ': ' + next[2]) : null));
     });
     out.replaceChildren(...[
-      App.standRow((slot === 'now' ? '' : (day ? 'Morgen' : 'Heute') + ' ' + VrrApi.hm(t * 1000) + ' Uhr · ') + App.stand(guide.fetched), load),
+      App.standRow((slot === 'now' ? '' : (day ? 'Morgen' : 'Heute') + ' ' + VrrApi.hm(t * 1000) + ' Uhr · ') + App.stand(guide.fetched), reload),
       rows.length ? h('div', { class: 'card flush list' }, rows)
         : UI.empty(hidden.length ? 'Deine Sender sind alle Bezahlsender und gerade ausgeblendet.' : 'Noch keine Sender gewählt.'),
       hidden.length ? h('p', { class: 'muted small foot hidden-note' }, 'Ausgeblendete Bezahlsender: ' + hidden.join(', ')) : null,
       choose,
-      h('p', { class: 'muted small foot' }, 'Programmdaten: free-epg.de, ohne Gewähr.')
+      h('p', { class: 'muted small foot' }, 'Programmdaten: epg.pw, ohne Gewähr.')
     ].filter(Boolean));
   }
 
@@ -152,8 +153,7 @@ App.tabs.tv = function (root) {
     const allHead = h('h3', { class: 'section' }, 'Alle Sender');
     const filter = paySwitch(() => { pay.seg.set(withPay() ? 1 : 0); paintOwn(); paintAll(); });
     o.body.append(input, h('div', { style: 'margin-top:10px' }, filter.row), own, allHead, all);
-    const known = App.keep.get('tv.stations') || { channels: [], pay: [] };
-    let names = known.channels, paid = new Set(known.pay);
+    let names = [], paid = new Set(store.get('tv.paylist', []));
     const isPay = n => paid.has(n);
     const before = JSON.stringify(mine());
     o.cleanup.push(() => { if (JSON.stringify(mine()) !== before) load(); else paint(); });
@@ -184,6 +184,8 @@ App.tabs.tv = function (root) {
       const q = tvKey(input.value);
       own.hidden = allHead.hidden = Boolean(q); // beim Suchen nur die Treffer zeigen
       const found = names.filter(n => (!q || tvKey(n).includes(q)) && (withPay() || !isPay(n)));
+      // beim Suchen zuerst die Sender, die so anfangen ("ntv" vor "Fashion TV")
+      if (q) found.sort((a, b) => tvKey(b).startsWith(q) - tvKey(a).startsWith(q));
       const l = mine();
       all.replaceChildren(!names.length ? UI.spinner('Senderliste wird geladen …')
         : found.length ? h('div', { class: 'card flush list', style: 'margin-top:12px' }, found.slice(0, q ? 200 : 80).map(n => {
@@ -198,19 +200,12 @@ App.tabs.tv = function (root) {
       try {
         const d = await App.api('tv/channels');
         if (o.closed) return;
-        if (d.channels.length) {
-          names = d.channels;
-          paid = new Set(d.pay || []);
-          App.keep.set('tv.stations', { channels: names, pay: d.pay || [] });
-          paintOwn();
-          paintAll();
-        } else if (d.loading) {
-          setTimeout(() => { if (!o.closed) loadNames(); }, 3000);
-        } else if (!names.length) {
-          all.replaceChildren(UI.empty(d.error || 'Keine Sender gefunden.', loadNames));
-        }
+        names = d.channels;
+        paid = new Set(d.pay);
+        paintOwn();
+        paintAll();
       } catch (e) {
-        if (!names.length && !o.closed) all.replaceChildren(UI.empty(e.message, loadNames));
+        if (!o.closed) all.replaceChildren(UI.empty(e.message, loadNames));
       }
     }
     input.addEventListener('input', UI.debounce(paintAll, 150));
@@ -221,52 +216,43 @@ App.tabs.tv = function (root) {
 
   async function load() {
     const me = ++run, wanted = mine();
-    clearTimeout(retry);
     if (!wanted.length) {
-      guide = { channels: [], loading: false, fetched: 0 };
+      guide = { channels: [], fetched: 0 };
       error = '';
       return paint();
     }
-    if (error) {
+    busy = true;
+    if (error || !guide || !guide.channels.some(c => c.shows.length)) {
       error = '';
       paint();
     }
     try {
-      const d = await App.api('tv', { channels: wanted.join('|') });
+      const d = await App.api('tv', { channels: wanted });
       if (me !== run) return;
-      if (d.channels.some(c => c.shows.length)) {
-        guide = d;
-        App.keep.set('tv', d);
-        error = d.error;
-      } else {
-        error = d.loading ? '' : d.error;
-        // Hat der Dienst gerade nichts, bleibt der gemerkte Stand stehen
-        if (!guide || (!d.loading && !d.error)) guide = d;
-      }
-      // Der Dienst lädt noch: gleich noch einmal fragen
-      if (d.loading) retry = setTimeout(load, guide && guide.channels.some(c => c.shows.length) ? 20000 : 3000);
+      busy = false;
+      error = d.error;
+      guide = d;
     } catch (e) {
       if (me !== run) return;
+      busy = false;
       error = e.message;
     }
     paint();
     UI.checkFresh();
   }
 
-  /** Der Dienst erneuert das Programm alle drei Stunden: nach acht Stunden stimmt etwas nicht */
+  /** Das Programm wird alle drei Stunden erneuert: nach acht Stunden stimmt etwas nicht */
   function state() {
-    if (!guide || !guide.fetched) return error ? { at: 0, error, maxAge: Infinity, retry: load } : null;
-    return { at: guide.fetched, error, maxAge: 8 * 3600000, retry: load };
+    if (!guide || !guide.fetched) return error ? { at: 0, error, maxAge: Infinity, retry: reload } : null;
+    return { at: guide.fetched, error, maxAge: 8 * 3600000, retry: reload };
   }
   App.watch(root, state);
 
   paint();
   return {
     show() { paint(); load(); },
-    tick() {
-      if (!guide || Date.now() - guide.fetched > 3 * 3600000 || error) load();
-      else paint();
-    },
+    /* Das Gerät fragt nur dann wirklich ab, wenn der gemerkte Stand zu alt ist (siehe daten.js) */
+    tick: load,
     interval: 60000
   };
 };

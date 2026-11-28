@@ -38,7 +38,7 @@ App.tabs.news = function (root) {
 
   function paint() {
     if (!shown) {
-      out.replaceChildren(error ? UI.empty(error, load) : UI.spinner('Lade Nachrichten …'));
+      out.replaceChildren(error ? UI.empty(error, () => { Daten.retry(); load(); }) : UI.spinner('Lade Nachrichten …'));
       return;
     }
     const read = new Set(store.get('news.read', []));
@@ -54,7 +54,7 @@ App.tabs.news = function (root) {
       return a;
     };
     out.replaceChildren(
-      App.standRow(App.stand(shown.fetched), load),
+      App.standRow(App.stand(shown.fetched), () => { Daten.retry(); load(); }),
       ...shown.data.map(card));
   }
 
@@ -86,11 +86,11 @@ App.tabs.news = function (root) {
   }
 
   App.watch(root, () => shown || error ? {
-    at: shown ? shown.fetched : 0, error: error || (shown && shown.stale ? 'Die Nachrichtenquelle antwortet gerade nicht.' : ''),
-    maxAge: 12 * 60000, retry: load
+    at: shown ? shown.fetched : 0, error: error || (shown && shown.stale ? shown.error || 'Die Nachrichtenquelle antwortet gerade nicht.' : ''),
+    maxAge: 12 * 60000, retry: () => { Daten.retry(); load(); }
   } : null);
 
-  /* Die Quellenliste kann sich in quellen.json ändern */
+  /* Die Quellenliste kann sich mit einer neuen Fassung der App ändern (quellen.js) */
   App.api('sources').then(d => {
     if (JSON.stringify(d.news) === JSON.stringify(sources)) return;
     sources = d.news;

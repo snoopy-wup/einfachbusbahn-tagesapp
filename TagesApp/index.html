@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://efa.vrr.de https://openservice-test.vrr.de https://openservice.vrr.de; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.tagesschau.de https://rss.dw.com https://www.heise.de https://epg.pw https://www.alphavantage.co; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f2f3f5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -15,8 +16,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="stylesheet" href="vrr/ui.css">
-  <link rel="stylesheet" href="vrr/vrr.css">
+  <link rel="stylesheet" href="../EinfachBusBahn/ui.css">
+  <link rel="stylesheet" href="../EinfachBusBahn/vrr.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -28,10 +29,13 @@
     <noscript><p class="notice">Diese App braucht JavaScript.</p></noscript>
   </main>
   <nav class="tabbar" aria-label="Bereiche"></nav>
-  <script src="vrr/config.js"></script>
-  <script src="vrr/ui.js"></script>
-  <script src="vrr/vrr-api.js"></script>
-  <script src="vrr/vrr.js"></script>
+  <script src="../EinfachBusBahn/config.js"></script>
+  <script src="../EinfachBusBahn/ui.js"></script>
+  <script src="../EinfachBusBahn/vrr-api.js"></script>
+  <script src="../EinfachBusBahn/vrr.js"></script>
+  <script src="quellen.js"></script>
+  <script src="tv-sender.js"></script>
+  <script src="daten.js"></script>
   <script src="common.js"></script>
   <script src="news.js"></script>
   <script src="etf.js"></script>
