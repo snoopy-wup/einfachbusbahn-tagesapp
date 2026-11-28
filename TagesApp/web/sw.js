@@ -3,7 +3,7 @@
 'use strict';
 const NAME = 'tagesapp-1';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'common.js', 'news.js', 'etf.js', 'tv.js', 'manifest.webmanifest',
-  'icon-180.png', 'icon-192.png', 'vrr/ui.js', 'vrr/ui.css', 'vrr/vrr-api.js', 'vrr/vrr.js', 'vrr/vrr.css'];
+  'icon-180.png', 'icon-192.png', 'vrr/config.js', 'vrr/ui.js','vrr/ui.css', 'vrr/vrr-api.js', 'vrr/vrr.js', 'vrr/vrr.css'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   const base = new URL('./', self.location).pathname;
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith(base + 'api/') || url.pathname.startsWith(base + 'einfachvrr')) return;
+  if (url.pathname.startsWith(base + 'api/') || url.pathname.startsWith(base + 'einfachbusbahn')) return;
   e.respondWith((async () => {
     const cache = await caches.open(NAME);
     try {

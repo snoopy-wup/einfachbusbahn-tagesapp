@@ -4,12 +4,37 @@
 'use strict';
 (function (global) {
   const API = {};
-  const BASE = 'https://efa.vrr.de/standard/';
+  const config = () => global.VrrConfig || {};
+
+  /* ---------- Schutz gegen Massenabruf (§ 6.2 der Nutzungsvereinbarung) ---------- */
+  /** times: Zeitpunkte früherer Anfragen. Neue Liste, wenn eine weitere erlaubt ist, sonst null. */
+  API.throttle = function (times, now, perMinute, perHour) {
+    const recent = times.filter(t => t <= now && now - t < 3600000);
+    if (recent.length >= perHour || recent.filter(t => now - t < 60000).length >= perMinute) return null;
+    return [...recent, now];
+  };
+  let memory = [];
+  function allowed() {
+    let times = memory;
+    try {
+      const saved = JSON.parse(localStorage.getItem('vrr.requests'));
+      if (Array.isArray(saved) && saved.length >= times.length) times = saved; // zählt auch über ein Neuladen hinweg
+    } catch (e) { /* ohne Speicher zählt nur diese Sitzung */ }
+    const next = API.throttle(times, Date.now(), config().proMinute || 30, config().proStunde || 600);
+    if (!next) return false;
+    memory = next;
+    try {
+      localStorage.setItem('vrr.requests', JSON.stringify(next));
+    } catch (e) { /* siehe oben */ }
+    return true;
+  }
 
   /* ---------- Abruf ---------- */
   let seq = 0;
   API.request = function (path, params, timeout = 20000) {
     return new Promise((resolve, reject) => {
+      if (config().aktiv === false) return reject(new Error('Die Fahrplanauskunft ist abgeschaltet.'));
+      if (!allowed()) return reject(new Error('Zu viele Anfragen in kurzer Zeit. Bitte einen Moment warten.'));
       const name = '__vrr' + Date.now().toString(36) + (seq++);
       const query = Object.entries({ outputFormat: 'rapidJSON', coordOutputFormat: 'NONE', ...params, jsonp: name })
         .map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
@@ -28,7 +53,7 @@
       global[name] = data => finish(null, data);
       script.onerror = () => finish(fail());
       script.onload = () => setTimeout(() => finish(fail()), 0); // geladen, aber keine Antwort
-      script.src = BASE + path + '?' + query;
+      script.src = (config().server || 'https://efa.vrr.de/standard/') + path + '?' + query;
       document.head.append(script);
     });
   };
@@ -210,6 +235,7 @@
       const seqStops = leg.stopSequence || [];
       l.via = seqStops.slice(1, -1).map(s => ({
         name: (s.parent && s.parent.name) || s.name || '',
+        plan: s.departureTimePlanned || s.arrivalTimePlanned || '',
         time: s.departureTimeEstimated || s.departureTimePlanned || s.arrivalTimeEstimated || s.arrivalTimePlanned || ''
       }));
       for (const f of leg.footPathInfo || []) if (f.position === 'AFTER') l.walkSeconds += f.duration || 0;
@@ -302,6 +328,18 @@
     }
     return now < API.end(trip) ? { title: 'Zu Fuß zum Ziel', detail: 'Ankunft gegen ' + API.hm(API.end(trip)) + ' Uhr' }
       : { title: 'Angekommen', detail: '' };
+  };
+
+  /** Kopie ohne aktuelle Angaben: nur das darf auf dem Gerät bleiben, aktuelle Zeiten gibt es nur live (§ 3.1) */
+  API.planOnly = function (trip) {
+    const end = e => ({ ...e, est: '', cancelled: false });
+    return {
+      ...trip,
+      legs: trip.legs.map(l => ({
+        ...l, from: end(l.from), to: end(l.to),
+        ...(l.via ? { via: l.via.map(v => ({ ...v, time: v.plan || '' })) } : {})
+      }))
+    };
   };
 
   API.tripKey = trip => API.rides(trip).map(l => l.lineId + '|' + l.tripCode + '|' + l.from.plan).join('#')

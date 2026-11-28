@@ -111,9 +111,7 @@ App.tabs.tv = function (root) {
           slot === 'now' ? progress(show) : null,
           next ? h('span', { class: 'sub next-show' }, 'Danach ' + VrrApi.hm(next[0] * 1000) + ': ' + next[2]) : null));
     });
-    const old = error || (guide.fetched && Date.now() - guide.fetched > 12 * 3600000);
     out.replaceChildren(...[
-      old ? h('div', { class: 'notice' }, (error || 'Das Programm konnte länger nicht erneuert werden.') + ' Angezeigt wird ein älterer Stand.') : null,
       App.standRow((slot === 'now' ? '' : (day ? 'Morgen' : 'Heute') + ' ' + VrrApi.hm(t * 1000) + ' Uhr · ') + App.stand(guide.fetched), load),
       rows.length ? h('div', { class: 'card flush list' }, rows)
         : UI.empty(hidden.length ? 'Deine Sender sind alle Bezahlsender und gerade ausgeblendet.' : 'Noch keine Sender gewählt.'),
@@ -125,6 +123,7 @@ App.tabs.tv = function (root) {
 
   function detail(name, channel, show) {
     const o = UI.open(name);
+    o.cleanup.push(App.watch(o.body, state));
     const text = s => s[3] ? s[3].split('\n').map(p => h('p', { class: 'desc' }, p)) : [h('p', { class: 'muted desc' }, 'Keine Beschreibung vorhanden.')];
     const dayName = s => VrrApi.dayLabel(s[0] * 1000);
     o.body.append(h('div', { class: 'card' },
@@ -251,7 +250,15 @@ App.tabs.tv = function (root) {
       error = e.message;
     }
     paint();
+    UI.checkFresh();
   }
+
+  /** Der Dienst erneuert das Programm alle drei Stunden: nach acht Stunden stimmt etwas nicht */
+  function state() {
+    if (!guide || !guide.fetched) return error ? { at: 0, error, maxAge: Infinity, retry: load } : null;
+    return { at: guide.fetched, error, maxAge: 8 * 3600000, retry: load };
+  }
+  App.watch(root, state);
 
   paint();
   return {

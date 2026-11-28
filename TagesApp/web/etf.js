@@ -201,11 +201,8 @@ App.tabs.etf = function (root) {
         'Noch leer. Suche deinen ETF nach Name, Kürzel oder ISIN. Den investierten Betrag kannst du dazu eintragen, musst du aber nicht.'), addButton));
       return;
     }
-    const stands = entries.map(e => quotes[e.symbol]).filter(Boolean);
-    const oldest = stands.length ? Math.min(...stands.map(q => q.fetched)) : 0;
-    const stale = stands.some(q => q.stale);
+    const oldest = state(entries).at;
     out.replaceChildren(...[
-      error || stale ? h('div', { class: 'notice' }, (error || 'Die Kursquelle antwortet gerade nicht.') + ' Angezeigt wird ein älterer Stand.') : null,
       summary(entries),
       App.standRow(oldest ? App.stand(oldest) : 'Lade Kurse …', load),
       h('div', { class: 'card flush list' }, entries.map(row)),
@@ -229,7 +226,19 @@ App.tabs.etf = function (root) {
     if (me !== run) return;
     error = failed;
     paint();
+    UI.checkFresh();
   }
+
+  /** Stand der Liste: der älteste Kurs zählt */
+  function state(entries) {
+    const stands = entries.map(e => quotes[e.symbol]).filter(Boolean);
+    return {
+      at: stands.length ? Math.min(...stands.map(q => q.fetched)) : 0,
+      error: error || (stands.some(q => q.stale) ? 'Die Kursquelle antwortet gerade nicht.' : ''),
+      maxAge: 10 * 60000, retry: load
+    };
+  }
+  App.watch(root, () => list().length ? state(list()) : null);
 
   /* ---------- Einzelansicht ---------- */
   function detail(symbol) {
@@ -313,27 +322,47 @@ App.tabs.etf = function (root) {
       priceChart(chartBox, d, range, reference);
     }
 
+    let chartError = '', drawn = '';
     async function load1() {
       const me = ++seq, key = 'chart.' + symbol + '.' + range;
-      current = App.keep.get(key);
-      if (current) draw(); else chartBox.replaceChildren(UI.spinner('Lade Verlauf …'));
-      paintHead();
+      if (drawn !== range) { // anderer Zeitraum: sofort den gemerkten Stand zeigen
+        current = App.keep.get(key);
+        chartError = '';
+        drawn = range;
+        if (current) draw(); else chartBox.replaceChildren(UI.spinner('Lade Verlauf …'));
+        paintHead();
+      }
       try {
         const data = await App.api('quote', { symbol, range });
         if (me !== seq || o.closed) return;
+        // nur neu zeichnen, wenn sich etwas geändert hat (sonst spränge die angetippte Stelle weg)
+        const changed = !current || current.fetched !== data.fetched || !chartBox.querySelector('.chart');
         current = data;
+        chartError = '';
         App.keep.set(key, data);
         if (range === '1d') quotes[symbol] = data;
-        draw();
-        paintHead();
+        if (changed) {
+          draw();
+          paintHead();
+        }
       } catch (x) {
         if (me !== seq || o.closed) return;
+        chartError = x.message;
         if (!current) chartBox.replaceChildren(UI.empty(x.message, load1));
-        else UI.toast(x.message);
       }
+      UI.checkFresh();
     }
 
+    // Wie alt ein Verlauf beim Dienst höchstens ist: kurz bei "1 Tag", länger bei langen Zeiträumen
+    const MAX_AGE = { '1d': 10, '1w': 15, '1m': 30, '1y': 70, '5y': 130, max: 130 };
+    o.cleanup.push(App.watch(o.body, () => ({
+      at: current ? current.fetched : 0,
+      error: chartError || (current && current.stale ? 'Die Kursquelle antwortet gerade nicht.' : ''),
+      maxAge: MAX_AGE[range] * 60000, retry: load1
+    })));
+    o.cleanup.push(UI.poll(load1, 60000));
     paintOwn();
+    UI.calm();
     load1();
     if (!quotes[symbol]) load().then(() => { if (!o.closed) { paintHead(); paintOwn(); } });
     const onResize = UI.debounce(draw, 200);

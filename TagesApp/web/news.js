@@ -53,9 +53,7 @@ App.tabs.news = function (root) {
       });
       return a;
     };
-    const old = error || shown.stale;
     out.replaceChildren(
-      old ? h('div', { class: 'notice' }, (error || 'Die Quelle antwortet gerade nicht.') + ' Angezeigt wird ein älterer Stand.') : '',
       App.standRow(App.stand(shown.fetched), load),
       ...shown.data.map(card));
   }
@@ -84,7 +82,13 @@ App.tabs.news = function (root) {
       error = e.message;
     }
     paint();
+    UI.checkFresh();
   }
+
+  App.watch(root, () => shown || error ? {
+    at: shown ? shown.fetched : 0, error: error || (shown && shown.stale ? 'Die Nachrichtenquelle antwortet gerade nicht.' : ''),
+    maxAge: 12 * 60000, retry: load
+  } : null);
 
   /* Die Quellenliste kann sich in quellen.json ändern */
   App.api('sources').then(d => {

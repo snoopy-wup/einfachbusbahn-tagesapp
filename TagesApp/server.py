@@ -30,7 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
-VRR = HERE.parent / "EinfachVRR"
+VRR = HERE.parent / "EinfachBusBahn"
 CACHE_DIR = HERE / "cache"
 SOURCES_FILE = HERE / "quellen.json"
 PAY_FILE = HERE / "bezahlsender.txt"
@@ -446,7 +446,9 @@ class TvStore:
 
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json; charset=utf-8"}
-CSP = ("default-src 'self'; script-src 'self' https://efa.vrr.de; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+# Fahrplanauskunft: die Server, die in EinfachBusBahn/config.js eingetragen werden können
+VRR_SERVERS = "https://efa.vrr.de https://openservice-test.vrr.de https://openservice.vrr.de"
+CSP = (f"default-src 'self'; script-src 'self' {VRR_SERVERS}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
        "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 
 
@@ -456,7 +458,7 @@ class BadRequest(Exception):
 
 def static_file(path):
     """Datei zu einem Pfad der Adresse oder None. Nur die beiden App-Ordner, nur bekannte Dateiarten."""
-    for prefix, base in (("/vrr/", VRR), ("/einfachvrr/", VRR), ("/", WEB)):
+    for prefix, base in (("/vrr/", VRR), ("/einfachbusbahn/", VRR), ("/", WEB)):
         if path.startswith(prefix):
             rest = path[len(prefix):] or "index.html"
             if any(part.startswith(".") for part in rest.split("/")) or "\\" in rest or ":" in rest or "\0" in rest:
@@ -485,6 +487,8 @@ class App:
                 raise BadRequest(name)
             return v
 
+        if path == "/api/ping":  # die App sieht damit nach, ob der PC noch erreichbar ist
+            return {"ok": True}
         if path == "/api/sources":
             return {"news": [{"id": s["id"], "name": s["name"]} for s in self.news.values()]}
         if path == "/api/news":
@@ -529,7 +533,7 @@ def make_handler(app):
             path = urllib.parse.unquote(url.path)
             if path.startswith("/api/"):
                 return self.serve_api(path, urllib.parse.parse_qs(url.query))
-            if path in ("/einfachvrr", "/vrr"):
+            if path in ("/einfachbusbahn", "/vrr"):
                 return self.send(301, b"", "text/plain", {"Location": path[1:] + "/"})
             file = static_file(path)
             if not file:

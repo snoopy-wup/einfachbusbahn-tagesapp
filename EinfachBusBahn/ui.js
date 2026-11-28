@@ -1,4 +1,4 @@
-/* Kleine Hilfen für beide Apps (EinfachVRR und TagesApp): Elemente bauen, speichern, Unterseiten, Hinweise.
+/* Kleine Hilfen für beide Apps (EinfachBus&Bahn und TagesApp): Elemente bauen, speichern, Unterseiten, Hinweise.
    Fremde Texte (Fahrplan, Nachrichten, Programm) werden nur als Text eingesetzt, nie als HTML. */
 'use strict';
 (function (global) {
@@ -144,6 +144,93 @@
     afterPop = then || null;
     history.go(-n);
   };
+
+  /* ---------- Warnung oben auf der Seite, wenn nicht mehr aktualisiert wird ---------- */
+  const watched = new Set();
+  let calmUntil = Date.now() + 12000; // nach Start oder Pause erst einmal laden lassen
+  let banner = null, bannerText = '';
+  const clock = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  const date = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit' });
+  const since = ms => (date.format(ms) === date.format(Date.now()) ? '' : date.format(ms) + ', ') + clock.format(ms) + ' Uhr';
+  const ago = ms => {
+    const m = Math.floor(ms / 60000);
+    return m < 60 ? m + ' Minuten' : m < 120 ? 'über einer Stunde' : 'über ' + Math.floor(m / 60) + ' Stunden';
+  };
+
+  /** Daten überwachen. el: Element, das sie zeigt. state() liefert null oder
+      {at: letzter Erfolg in ms, error: Grund oder "", maxAge: ms, frozen: lädt nicht von selbst, retry: Funktion}.
+      Liefert eine Funktion, die die Überwachung beendet. */
+  UI.watch = function (el, state) {
+    const entry = { el, state };
+    watched.add(entry);
+    return () => {
+      watched.delete(entry);
+      UI.checkFresh();
+    };
+  };
+  /** Für kurze Zeit nicht wegen des Alters warnen (die Seite lädt gerade neu) */
+  UI.calm = function (ms = 10000) {
+    calmUntil = Math.max(calmUntil, Date.now() + ms);
+  };
+
+  function problem() {
+    const top = stack.length ? stack[stack.length - 1].root : null;
+    const visible = [...watched].filter(w => w.el.isConnected && w.el.getClientRects().length > 0 && (!top || top.contains(w.el)))
+      .map(w => w.state()).filter(Boolean);
+    const stand = s => s && s.at ? ' Angezeigt wird der Stand von ' + since(s.at) + '.' : '';
+    if (navigator.onLine === false) {
+      const oldest = visible.filter(s => s.at).sort((a, b) => a.at - b.at)[0];
+      return { text: 'Kein Datenempfang.' + stand(oldest), states: visible };
+    }
+    const failed = visible.find(s => s.error);
+    if (failed) return { text: failed.error + stand(failed), states: visible };
+    if (Date.now() < calmUntil) return null;
+    const old = visible.find(s => s.at && Date.now() - s.at > s.maxAge);
+    if (!old) return null;
+    return {
+      text: (old.frozen ? 'Diese Anzeige aktualisiert sich nicht von selbst.' : 'Seit ' + ago(Date.now() - old.at) + ' nicht aktualisiert.') + stand(old),
+      states: visible
+    };
+  }
+
+  UI.checkFresh = function () {
+    const p = problem();
+    const root = document.documentElement;
+    if (!p) {
+      if (banner) banner.remove();
+      banner = null;
+      bannerText = '';
+      root.classList.remove('has-stale');
+      return;
+    }
+    if (!banner) {
+      const text = h('span', {});
+      const button = h('button', { type: 'button' }, 'Neu laden');
+      button.addEventListener('click', () => {
+        const current = problem();
+        const retries = new Set((current ? current.states : []).map(s => s.retry).filter(Boolean));
+        if (!retries.size) UI.toast('Sobald wieder Empfang da ist, wird neu geladen.');
+        retries.forEach(f => f());
+      });
+      banner = h('div', { id: 'stale', role: 'alert' }, h('span', { class: 'stale-text' }, h('strong', {}, '⚠ Keine Aktualisierung'), text), button);
+      document.body.append(banner);
+      root.classList.add('has-stale');
+    }
+    if (p.text !== bannerText) {
+      bannerText = p.text;
+      banner.querySelector('.stale-text > span').textContent = p.text;
+    }
+    root.style.setProperty('--stale-h', banner.offsetHeight + 'px');
+  };
+  setInterval(() => { if (document.visibilityState === 'visible') UI.checkFresh(); }, 2000);
+  window.addEventListener('offline', () => UI.checkFresh());
+  window.addEventListener('online', () => {
+    UI.calm();
+    const p = [...watched].filter(w => w.el.isConnected && w.el.getClientRects().length > 0).map(w => w.state()).filter(Boolean);
+    new Set(p.map(s => s.retry).filter(Boolean)).forEach(f => f());
+    UI.checkFresh();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') UI.calm(12000); });
 
   /** Alle ms Millisekunden aufrufen, aber nur während die Seite sichtbar ist; beim Zurückkehren sofort. Liefert stop(). */
   UI.poll = function (fn, ms) {

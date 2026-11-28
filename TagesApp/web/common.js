@@ -21,6 +21,37 @@ App.api = async function (path, params) {
   }
 };
 
+/* ---------- Ist der PC noch erreichbar? Sonst käme z. B. beim Fernsehprogramm stundenlang nichts Neues ---------- */
+App.link = { error: '', again: new Set() };
+App.ping = async function () {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 8000);
+  let ok = true;
+  try {
+    await fetch('api/ping', { signal: stop.signal, cache: 'no-store' }); // jede Antwort heißt: erreichbar
+  } catch (e) {
+    ok = false;
+  } finally {
+    clearTimeout(timer);
+  }
+  const was = App.link.error;
+  App.link.error = ok ? '' : 'Der PC mit der TagesApp ist nicht erreichbar.';
+  if (ok && was) {
+    UI.calm();
+    App.link.again.forEach(f => f()); // wieder da: sofort neu laden
+  }
+  UI.checkFresh();
+};
+
+/** Wie UI.watch, für Daten, die vom Dienst auf dem PC kommen */
+App.watch = function (el, state) {
+  return UI.watch(el, () => {
+    const s = state();
+    if (!App.link.error) return s;
+    return { at: 0, maxAge: Infinity, ...s, error: App.link.error };
+  });
+};
+
 /** Letzter geglückter Abruf: App.keep.set('news.wz', daten) */
 App.keep = {
   get: key => UI.store.get('cache.' + key, null),

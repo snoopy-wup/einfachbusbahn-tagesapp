@@ -29,7 +29,9 @@
     const first = !views[id];
     if (first) views[id] = App.tabs[id](document.querySelector('#tab-' + id + ' > div'));
     window.scrollTo(0, scroll[id] || 0);
+    UI.calm();
     if (!(first && id === 'vrr')) views[id].show();
+    UI.checkFresh();
     if (first && views[id].tick) {
       UI.poll(() => {
         if (active === id && !document.documentElement.classList.contains('ov-open')) views[id].tick();
@@ -48,6 +50,11 @@
     if (document.visibilityState === 'hidden') hidden = Date.now();
     else if (hidden && Date.now() - hidden > 60000 && !document.documentElement.classList.contains('ov-open')) views[active].show();
   });
+
+  // Alle 20 Sekunden nachsehen, ob der PC noch antwortet
+  App.link.again.add(() => { if (active !== 'vrr') views[active].show(); });
+  UI.poll(App.ping, 20000);
+  App.ping();
 
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

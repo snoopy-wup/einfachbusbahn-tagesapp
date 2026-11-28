@@ -1,4 +1,4 @@
-/* Oberfläche von EinfachVRR. VRR.mount(element) baut sie in ein beliebiges Element (auch als Reiter der TagesApp). */
+/* Oberfläche von EinfachBus&Bahn. VRR.mount(element) baut sie in ein beliebiges Element (auch als Reiter der TagesApp). */
 'use strict';
 (function (global) {
   const { h, icon, store } = UI;
@@ -18,6 +18,12 @@
     });
   }
   const HERE = { id: 'gps', name: 'Mein Standort', gps: true, type: 'gps' };
+  const config = () => window.VrrConfig || {};
+  /* Quellenhinweis nach § 4.3 der Nutzungsvereinbarung: Satz im Wortlaut, dazu der Link zur Quelle */
+  const sourceNote = () => h('p', { class: 'source' },
+    'Fahrplanauskünfte werden durch den Lizenzgeber zur Verfügung gestellt. Alle Angaben ohne Gewähr. ',
+    h('a', { href: config().quelle || 'https://www.vrr.de', target: '_blank', rel: 'noopener noreferrer' }, 'Quelle: Verkehrsverbund Rhein-Ruhr (VRR)'));
+  const MIN_SEARCH = 3; // erst ab drei Zeichen fragen (§ 6.2)
   const TYPE = { stop: 'Haltestelle', street: 'Straße', singlehouse: 'Adresse', address: 'Adresse', poi: 'Ziel', locality: 'Ort', crossing: 'Kreuzung' };
 
   const same = (a, b) => Boolean(a && b && a.id === b.id);
@@ -191,7 +197,7 @@
 
     function home() {
       run++;
-      if (input.value.trim().length >= 2) return;
+      if (input.value.trim().length >= MIN_SEARCH) return;
       const r = store.get('vrr.recent', []).filter(p => (!stopsOnly || p.type === 'stop') && !(quick && slotOf(p) >= 0));
       out.replaceChildren(...[
         ...(quick ? tiles() : []),
@@ -207,7 +213,7 @@
         const pos = await position();
         const list = await A.nearby(pos.lat, pos.lon);
         if (me !== run) return;
-        out.replaceChildren(...(list.length ? group('In der Nähe', list.map(p => row(p, p.distance + ' m entfernt'))) : [UI.empty('Keine Haltestelle in der Nähe gefunden.')]));
+        out.replaceChildren(...(list.length ? [...group('In der Nähe', list.map(p => row(p, p.distance + ' m entfernt'))), sourceNote()] : [UI.empty('Keine Haltestelle in der Nähe gefunden.')]));
       } catch (e) {
         if (me === run) out.replaceChildren(UI.empty(e.message, nearby));
       }
@@ -215,23 +221,24 @@
 
     async function search() {
       const q = input.value.trim();
-      if (q.length < 2) return home();
+      if (q.length < MIN_SEARCH) return home();
       const me = ++run;
       if (!out.querySelector('.list')) out.replaceChildren(UI.spinner('Suche …'));
       try {
         const list = await A.search(q, { stopsOnly, homeCity: homeCity() });
         if (me !== run) return;
-        out.replaceChildren(list.length ? h('div', { class: 'card flush list', style: 'margin-top:12px' }, list.map(p => row(p))) : UI.empty('Nichts gefunden. Tipp: Ort mit eingeben, zum Beispiel „Essen Hbf“.'));
+        out.replaceChildren(...(list.length ? [h('div', { class: 'card flush list', style: 'margin-top:12px' }, list.map(p => row(p))), sourceNote()]
+          : [UI.empty('Nichts gefunden. Tipp: Ort mit eingeben, zum Beispiel „Essen Hbf“.')]));
       } catch (e) {
         if (me === run) out.replaceChildren(UI.empty(e.message, search));
       }
     }
 
-    input.addEventListener('input', UI.debounce(search, 300));
+    input.addEventListener('input', UI.debounce(search, 500));
     input.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       const first = out.querySelector('.rowwrap > .row');
-      if (input.value.trim().length >= 2 && first) first.click();
+      if (input.value.trim().length >= MIN_SEARCH && first) first.click();
     });
     home();
     // Mit gespeicherten Orten bleibt die Tastatur zu, damit die Tasten ganz zu sehen sind
@@ -316,20 +323,37 @@
     return nodes;
   }
 
-  /* ---------- Gemerkte Fahrt ---------- */
+  /* ---------- Gemerkte Fahrt ----------
+     Auf dem Gerät bleiben nur die geplanten Angaben; aktuelle Zeiten hält die App nur im Arbeitsspeicher. */
+  let liveCopy = null; // {trip, from, to, stand}
+  function saveActive(a) {
+    liveCopy = a;
+    store.set('vrr.active', { trip: A.planOnly(a.trip), from: a.from, to: a.to });
+  }
+  function dropActive() {
+    liveCopy = null;
+    store.set('vrr.active', null);
+  }
   function activeTrip() {
-    const a = store.get('vrr.active', null);
-    if (a && A.end(a.trip) + 60 * 60000 < Date.now()) {
-      store.set('vrr.active', null);
+    const saved = store.get('vrr.active', null);
+    if (!saved) return null;
+    const a = liveCopy && A.tripKey(liveCopy.trip) === A.tripKey(saved.trip) ? liveCopy : { ...saved, stand: 0 };
+    if (A.end(a.trip) + 60 * 60000 < Date.now()) {
+      dropActive();
       return null;
     }
     return a;
   }
 
-  function showTrip(trip, from, to, onChange) {
+  const OLD_AFTER = 3 * 60000; // läuft alle 40 Sekunden: nach drei Minuten stimmt etwas nicht
+  const NO_ANSWER = 'Der VRR antwortet gerade nicht.';
+
+  /** shownSince: von wann die angezeigten Zeiten sind */
+  function showTrip(trip, from, to, onChange, shownSince) {
     const o = UI.open('Verbindung');
     const open = new Set();
-    let stand = Date.now(), reached = true, busy = false;
+    // 0 = noch nie aktuell (gespeicherte Fahrt)
+    let stand = shownSince === undefined ? Date.now() : shownSince, reached = true, busy = false;
     const key = A.tripKey(trip);
     const isActive = () => {
       const a = activeTrip();
@@ -339,6 +363,7 @@
       if (!trip.legs.some(l => A.needsRefresh(l))) {
         return A.end(trip) < Date.now() ? 'Fahrt ist vorbei.' : 'Aktuelle Zeiten gibt es ab 3 Stunden vor der Abfahrt.';
       }
+      if (!stand) return reached ? 'Aktuelle Zeiten werden geholt …' : 'Keine aktuellen Zeiten erhalten: Angaben nach Fahrplan.';
       return reached ? 'Stand ' + A.hm(stand) + ' Uhr' : 'Nicht alles aktualisiert. Letzter voller Stand ' + A.hm(stand) + ' Uhr';
     }
     function paint() {
@@ -352,7 +377,7 @@
         h('button', {
           type: 'button', class: 'btn wide' + (active ? '' : ' primary'), style: 'margin-bottom:12px',
           onclick: () => {
-            store.set('vrr.active', active ? null : { trip, from, to });
+            if (active) dropActive(); else saveActive({ trip, from, to, stand });
             if (!active) UI.toast('Gemerkt: Die Fahrt steht oben auf der Startseite.');
             paint();
             onChange();
@@ -360,7 +385,8 @@
         }, active ? 'Nicht mehr merken' : 'Diese Fahrt merken'),
         ...legViews(trip, open),
         h('div', { class: 'stand' }, h('span', {}, standText()),
-          h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Aktualisieren', onclick: refresh }, icon('refresh'))));
+          h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Aktualisieren', onclick: refresh }, icon('refresh'))),
+        sourceNote());
     }
     async function refresh() {
       if (busy || o.closed) return;
@@ -368,17 +394,23 @@
       reached = await A.refresh(trip);
       busy = false;
       if (reached) stand = Date.now();
-      if (isActive()) store.set('vrr.active', { trip, from, to });
+      if (isActive()) saveActive({ trip, from, to, stand });
       if (!o.closed) {
         const y = o.body.scrollTop;
         paint();
         o.body.scrollTop = y;
         onChange();
       }
+      UI.checkFresh();
     }
     paint();
     o.cleanup.push(UI.poll(refresh, 45000));
-    if (isActive()) refresh();
+    o.cleanup.push(UI.watch(o.body, () => trip.legs.some(l => A.needsRefresh(l))
+      ? { at: stand, error: reached ? '' : NO_ANSWER, maxAge: OLD_AFTER, retry: refresh } : null));
+    if (isActive() || Date.now() - stand > 60000) {
+      UI.calm();
+      refresh();
+    }
   }
 
   /* ---------- Reiter Verbindung ---------- */
@@ -501,7 +533,7 @@
       if (!a) return activeBox.replaceChildren();
       const step = A.nextStep(a.trip);
       const state = A.tripState(a.trip);
-      activeBox.replaceChildren(h('button', { type: 'button', class: 'card active', onclick: () => showTrip(a.trip, a.from, a.to, paintActive) },
+      activeBox.replaceChildren(h('button', { type: 'button', class: 'card active', onclick: () => showTrip(a.trip, a.from, a.to, paintActive, a.stand) },
         h('span', { class: 'small' }, 'Meine Fahrt nach ' + title(a.to)),
         h('strong', {}, step.title),
         step.detail ? h('span', {}, step.detail) : null,
@@ -540,10 +572,40 @@
       } catch (e) {
         if (me !== run) return;
         if (!quiet) results.replaceChildren(UI.empty(e.message, () => search()));
+        else if (result) result.error = e.message; // die alte Liste bleibt stehen, mit Warnung oben
       } finally {
         if (!quiet) button.disabled = false;
+        UI.checkFresh();
       }
     }
+
+    /* Gemerkte Fahrt aktuell halten */
+    let activeError = '';
+    async function refreshActive() {
+      const a = activeTrip();
+      if (!a || !a.trip.legs.some(l => A.needsRefresh(l))) {
+        activeError = '';
+        return;
+      }
+      const ok = await A.refresh(a.trip);
+      const now = activeTrip();
+      if (!now || A.tripKey(now.trip) !== A.tripKey(a.trip)) return;
+      activeError = ok ? '' : 'Meine Fahrt: ' + NO_ANSWER;
+      saveActive(ok ? { ...a, stand: Date.now() } : a);
+      paintActive();
+      UI.checkFresh();
+    }
+
+    /* Warnung oben, wenn Liste oder gemerkte Fahrt nicht mehr aktuell werden */
+    UI.watch(results, () => result && result.list.length ? {
+      at: result.stand, error: result.error || '', retry: () => search({ quiet: true }),
+      frozen: result.moved || Boolean(result.query.when), maxAge: result.moved || result.query.when ? 10 * 60000 : OLD_AFTER
+    } : null);
+    UI.watch(activeBox, () => {
+      const a = activeTrip();
+      return a && a.trip.legs.some(l => A.needsRefresh(l))
+        ? { at: a.stand || 0, error: activeError, maxAge: OLD_AFTER, retry: refreshActive } : null;
+    });
 
     /** Frühere oder spätere Verbindungen dazuholen */
     async function more(later, btn) {
@@ -579,28 +641,31 @@
         h('div', { class: 'stand' }, h('span', {}, 'Stand ' + A.hm(r.stand) + ' Uhr'),
           h('button', { type: 'button', class: 'btn', onclick: () => toggleRoute({ from: r.from, to: r.to }) }, saved ? '★ Strecke gemerkt' : '☆ Strecke merken')),
         moreBtn(false, 'Früher'),
-        ...r.list.map(t => tripCard(t, () => showTrip(t, r.from, r.to, () => { paintActive(); paintResults(); }))),
-        moreBtn(true, 'Später'));
+        ...r.list.map(t => tripCard(t, () => showTrip(t, r.from, r.to, () => { paintActive(); paintResults(); }, r.stand))),
+        moreBtn(true, 'Später'),
+        sourceNote());
     }
 
     paintFields();
     paintRoutes();
     paintActive();
+    refreshActive();
 
     return {
       el,
       /** regelmäßig, solange der Reiter sichtbar ist */
       async tick() {
-        const a = activeTrip();
-        if (a) {
-          await A.refresh(a.trip);
-          const now = activeTrip();
-          if (now && A.tripKey(now.trip) === A.tripKey(a.trip)) store.set('vrr.active', a);
-        }
+        await refreshActive();
         paintActive();
         if (result && !result.moved && !result.query.when) search({ quiet: true });
       },
-      show() { paintFields(); paintActive(); paintRoutes(); }
+      show() {
+        UI.calm();
+        paintFields();
+        paintActive();
+        paintRoutes();
+        this.tick();
+      }
     };
   }
 
@@ -655,11 +720,11 @@
             h('span', { class: 'sub' }, d.cancelled ? '' : A.countdown(d.time) || A.dayLabel(d.time))));
       });
       out.replaceChildren(
-        error ? h('div', { class: 'notice' }, error + ' Angezeigt wird der Stand von ' + A.hm(last.at) + ' Uhr.') : '',
         h('div', { class: 'stand' }, h('span', {}, 'Stand ' + A.hm(last.at) + ' Uhr'),
           h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Aktualisieren', onclick: load }, icon('refresh'))),
         rows.length ? h('div', { class: 'card flush list' }, rows) : UI.empty('Zur Zeit sind keine Abfahrten gemeldet.'),
-        rows.length >= limit && limit < 60 ? h('button', { type: 'button', class: 'btn wide', onclick: () => { limit += 15; load(); } }, 'Mehr anzeigen') : '');
+        rows.length >= limit && limit < 60 ? h('button', { type: 'button', class: 'btn wide', onclick: () => { limit += 15; load(); } }, 'Mehr anzeigen') : '',
+        sourceNote());
     }
     async function load() {
       if (!stop) return paint();
@@ -670,22 +735,35 @@
         if (me !== run) return;
         last = { id, list, at: Date.now() };
         error = '';
-        store.set('vrr.boardCache', last);
       } catch (e) {
         if (me !== run) return;
-        error = e.message;
-        const c = store.get('vrr.boardCache', null);
-        if (!last && c && c.id === id) last = c;
+        error = e.message; // Abfahrten werden nicht gespeichert (§ 3.1): angezeigt bleibt nur, was gerade offen ist
       }
       paint();
+      UI.checkFresh();
     }
     paintHead();
     paint();
-    return { el, tick: load, show() { paintHead(); load(); } };
+    UI.watch(out, () => stop && (last || error) ? { at: last ? last.at : 0, error, maxAge: OLD_AFTER, retry: load } : null);
+    return { el, tick: load, show() { UI.calm(); paintHead(); load(); } };
+  }
+
+  /** Alles löschen, was aus der Fahrplanauskunft auf dem Gerät liegt */
+  function forgetData() {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('vrr.')) localStorage.removeItem(key);
+    }
   }
 
   global.VRR = {
     mount(root) {
+      // Abschalter (config.js): keine Abfragen mehr, gespeicherte Daten löschen
+      if (config().aktiv === false) {
+        forgetData();
+        root.append(UI.empty('Die Fahrplanauskunft ist abgeschaltet. Gespeicherte Fahrplandaten wurden von diesem Gerät gelöscht.'));
+        return { show: () => {} };
+      }
+      store.set('vrr.boardCache', null); // früher gespeicherte Abfahrten entfernen
       const panes = { conn: connectionPane(), board: boardPane() };
       let tab = store.get('vrr.tab', 'conn');
       if (!panes[tab]) tab = 'conn';

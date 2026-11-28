@@ -248,7 +248,7 @@ class Web(unittest.TestCase):
             return e.code, e.headers, e.read()
 
     def test_pages(self):
-        for path in ("/", "/app.js", "/vrr/vrr.js", "/einfachvrr/", "/einfachvrr/index.html", "/manifest.webmanifest", "/icon-180.png"):
+        for path in ("/", "/app.js", "/vrr/vrr.js", "/einfachbusbahn/", "/einfachbusbahn/index.html", "/manifest.webmanifest", "/icon-180.png"):
             self.assertEqual(self.get(path)[0], 200, path)
         self.assertIn("script-src 'self' https://efa.vrr.de", self.get("/")[1]["Content-Security-Policy"])
 
@@ -264,6 +264,7 @@ class Web(unittest.TestCase):
             self.assertEqual(self.get(path)[0], 404, path)
 
     def test_api(self):
+        self.assertEqual(json.loads(self.get("/api/ping")[2]), {"ok": True})
         self.assertEqual(json.loads(self.get("/api/sources")[2]), {"news": [{"id": "x", "name": "X"}]})
         self.assertEqual(json.loads(self.get("/api/tv?channels=ZDF%7CWDR")[2])["channels"], ["ZDF", "WDR"])
         for path in ("/api/news", "/api/news?source=y", "/api/quote?symbol=a%2Fb&range=1d", "/api/quote?symbol=A&range=2d",

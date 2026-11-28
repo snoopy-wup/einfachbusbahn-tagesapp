@@ -126,6 +126,20 @@
   eq('Hilfslinien', Money.ticks(101, 129), [110, 120]);
   eq('Hilfslinien eng', Money.ticks(5, 5), [5]);
 
+  /* VRR-Vorgaben: Abrufgrenze und nichts Aktuelles speichern */
+  const now = at('12:00'), many = (n, back) => Array.from({ length: n }, () => now - back);
+  eq('Abruf erlaubt', A.throttle([], now, 3, 10), [now]);
+  eq('Grenze je Minute', A.throttle(many(3, 1000), now, 3, 10), null);
+  eq('nach einer Minute wieder', A.throttle(many(3, 61000), now, 3, 10).length, 4);
+  eq('Grenze je Stunde', A.throttle(many(10, 120000), now, 3, 10), null);
+  eq('nach einer Stunde vergessen', A.throttle(many(10, 3600000), now, 3, 10), [now]);
+  const kept = A.planOnly(parse(journey('10:28', '10:30')));
+  eq('gespeichert ohne aktuelle Zeiten', kept.legs.map(l => [l.from.est, l.to.est]).flat().join(''), '');
+  eq('Plan bleibt', [A.hm(kept.legs[1].from.plan), A.hm(kept.legs[1].to.plan)], ['10:08', '10:20']);
+  eq('Ausfall nicht gespeichert', A.planOnly(parse(gone)).legs[2].from.cancelled, false);
+  eq('Fahrt wiedererkennbar', A.tripKey(kept), A.tripKey(parse(journey('10:28', '10:30'))));
+  eq('Zwischenhalt nach Plan', kept.legs[1].via[0].time, kept.legs[1].via[0].plan);
+
   /* Fernsehen */
   const s = (a, b, t) => [at(a) / 1000, at(b) / 1000, t, '', ''];
   const shows = [s('19:00', '20:00', 'Früh'), s('20:00', '20:20', 'Nachrichten'), s('20:20', '22:00', 'Film'), s('22:30', '23:00', 'Spät')];
