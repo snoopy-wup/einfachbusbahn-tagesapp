@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f3f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="TagesApp">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="referrer" content="no-referrer">
+  <title>TagesApp</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="vrr/ui.css">
+  <link rel="stylesheet" href="vrr/vrr.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="page">
+    <section id="tab-news" aria-label="Nachrichten" hidden><h1 class="title">Nachrichten</h1><div></div></section>
+    <section id="tab-etf" aria-label="ETF" hidden><h1 class="title">Meine ETFs</h1><div></div></section>
+    <section id="tab-vrr" aria-label="Bus und Bahn" hidden><h1 class="title">Bus &amp; Bahn</h1><div></div></section>
+    <section id="tab-tv" aria-label="Fernsehen" hidden><h1 class="title">Fernsehen</h1><div></div></section>
+    <noscript><p class="notice">Diese App braucht JavaScript.</p></noscript>
+  </main>
+  <nav class="tabbar" aria-label="Bereiche"></nav>
+  <script src="vrr/ui.js"></script>
+  <script src="vrr/vrr-api.js"></script>
+  <script src="vrr/vrr.js"></script>
+  <script src="common.js"></script>
+  <script src="news.js"></script>
+  <script src="etf.js"></script>
+  <script src="tv.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# In diesem Ordner liegen auch andere, private Projekte.
+# Deshalb ist ALLES ausgeschlossen und nur das Folgende erlaubt.
+/*
+!/.gitignore
+!/README.md
+!/EinfachVRR/
+!/TagesApp/
+
+# nicht veröffentlichen: Zwischenspeicher und Erzeugtes
+/TagesApp/cache/
+__pycache__/
+*.pyc
+*.log

@@ -1,0 +1,133 @@
+# Bezahlsender für den TV-Filter "Ohne Bezahlsender".
+# Die Programmdaten sagen nicht, ob ein Sender Geld kostet. Diese Liste ist von Hand erstellt und kann
+# Fehler enthalten: Zeilen einfach ergänzen oder löschen, dann den Dienst neu starten.
+# Ein Sender je Zeile. Groß/klein, Leerzeichen und Punkte sind egal. Stern am Anfang oder Ende = "beliebiger Rest".
+# Alles, was hier nicht steht, gilt als frei empfangbar.
+
+# Sky, Sport
+Sky*
+DAZN*
+1. FC Heidenheim
+1. FC Union Berlin
+1899 Hoffenheim
+Bayer Leverkusen
+Bayern München
+Borussia Dortmund
+Borussia Mönchengladbach
+Eintracht Frankfurt
+FC Augsburg
+FC Bayern.TV Live
+FC St. Pauli
+FSV Mainz 05
+Holstein Kiel
+RB Leipzig
+SC Freiburg
+VfB Stuttgart
+VfL Bochum
+VfL Wolfsburg
+Werder Bremen
+Fussball.TV*
+*myTeamTV
+MS Sport
+MS Golf*
+Eurosport 2
+Eurosport 2 Xtra
+SPORT1+
+Sportdigital Fussball
+Sportdigital Fussball 2
+SportDigital1+
+eSPORTS1
+eSportsONE
+EDGESport
+Extreme Sports
+Clip My Horse.TV
+Waidwerk TV
+Nautical Channel
+Motorvision TV
+Motorvision+
+Auto Motor Sport
+auto motor und sport
+
+# Serien, Filme, Unterhaltung
+OUTtv
+13th Street*
+AXN*
+Warner TV*
+Syfy
+Universal TV
+Universal Channel HD
+RTL Crime
+RTL Living
+RTL Passion
+RTL UHD
+RTL+ LIVE*
+ProSieben Fun
+ProSiebenSat.1 UHD
+SAT.1 emotions
+Kabel Eins CLASSICS
+Romance TV
+Heimatkanal
+Silverline
+Kinowelt TV
+Deutsches Kino
+GoldStar TV
+E! Entertainment
+Fashion TV
+Canal+*
+beIN*
+
+# Doku
+Animal Planet
+Discovery
+Discovery HD
+History
+The History Channel
+Spiegel Geschichte
+Curiosity Channel*
+Crime+Investigation
+Nat Geo*
+National Geographic*
+GEO
+GEO Television
+BonGusto
+Travelxp*
+
+# Kinder
+Baby TV
+Boomerang
+Cartoon Network
+Cartoonito
+Disney Junior
+Disney+ Select
+Fix & Foxi
+Junior
+Nick Jr.
+Nicktoons
+
+# Musik
+MTV 00s
+MTV 80s
+MTV 90s
+MTV Hits
+MTV Live
+Classica
+Stingray*
+Mezzo
+Jukebox
+Gute Laune TV
+Trace TV
+Qwest TV
+
+# Erwachsene
+Adult Channel
+Beate-Uhse.TV
+Blue Hustler
+Lust pur
+Penthouse Passion
+Playboy*
+
+# Fremdsprachig
+Kinomir
+iTVN
+Show Max
+Turkmax Gurme

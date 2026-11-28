@@ -1,0 +1,26 @@
+{
+  "nachrichten": [
+    {
+      "id": "tagesschau",
+      "name": "tagesschau",
+      "url": "https://www.tagesschau.de/index~rss2.xml"
+    },
+    {
+      "id": "dlf",
+      "name": "Deutschlandfunk",
+      "url": "https://www.deutschlandfunk.de/nachrichten-100.rss",
+      "feedordnung": true
+    },
+    {
+      "id": "zdf",
+      "name": "ZDFheute",
+      "url": "https://www.zdfheute.de/rss/zdf/nachrichten"
+    },
+    {
+      "id": "wz",
+      "name": "WZ Wuppertal",
+      "url": "https://www.wz.de/nrw/wuppertal/feed.rss"
+    }
+  ],
+  "tv": "https://www.free-epg.de/api/epg/de.xml.gz"
+}
