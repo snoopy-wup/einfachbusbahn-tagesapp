@@ -31,8 +31,14 @@ Was diese Quelle kann und was nicht:
 
 - **Schlusskurse**, einer je Handelstag. Keine Kurse im Tagesverlauf, kein Diagramm „1 Tag“.
 - **25 Abrufe am Tag.** Je ETF etwa einer pro Handelstag, die Zeiträume 1 Jahr und länger je ETF einer zusätzlich pro Tag, jede Suche einer.
-- Suche mit **Name oder Börsenkürzel** (z. B. `EUNL`), **nicht mit ISIN**. Unter „Direkt versuchen“ lässt sich ein Xetra-Kürzel auch ohne Treffer hinzufügen.
-- **Noch nicht mit einem echten Schlüssel geprüft**, ob die Quelle die gewünschten Xetra-ETFs liefert.
+- Mit einem echten Schlüssel am 28.11.2026 bestätigt: Kurse für Xetra-ETFs kommen an. Nicht jeder ETF ist einzeln geprüft.
+
+### ETF suchen
+
+- Am sichersten mit der **ISIN** aus der Abrechnung (z. B. `IE00B4L5Y983`; `IE` heißt nur, dass der Fonds in Irland sitzt). Die App fragt dazu bei **Twelve Data** nach den Börsenkürzeln, ohne Schlüssel und ohne einen der 25 Abrufe zu verbrauchen.
+- Angeboten werden Xetra, Frankfurt, Amsterdam, Paris und London. Am besten **Xetra** wählen.
+- **Name oder Börsenkürzel** (z. B. `EUNL`) gehen auch. Unter „Direkt versuchen“ lässt sich ein Xetra-Kürzel auch ohne Treffer hinzufügen.
+- Fonds, die nicht an der Börse gehandelt werden, findet die App meist nicht.
 
 ## EinfachBus&Bahn benutzen
 
@@ -84,12 +90,13 @@ Sobald wieder Daten kommen, verschwindet der Balken.
 | Nachrichten | tagesschau.de | höchstens alle 5 Minuten je Ausgabe | Laut Beschreibung eines Gemeinschaftsprojekts privat und nicht kommerziell erlaubt, Veröffentlichen nicht, höchstens 60 Abrufe je Stunde |
 | Nachrichten | dw.com, heise.de | höchstens alle 5 Minuten | Bedingungen nicht geprüft |
 | Fernsehen | epg.pw | je Sender alle 3 Stunden | Nur persönlicher Gebrauch. Der Betreiber nennt die Daten „zu Testzwecken“ und maschinell aufbereitet |
-| ETF | alphavantage.co | siehe oben | eigener Schlüssel, Bedingungen des Anbieters |
+| ETF-Kurse | alphavantage.co | siehe oben | eigener Schlüssel, Bedingungen des Anbieters |
+| ISIN nachschlagen | twelvedata.com | je ISIN höchstens einmal am Tag | Kostenloser Zugang laut Anbieter nicht für gewerbliche Nutzung |
 | Bus & Bahn | VRR | laufend, mit Grenze | siehe unten |
 
 Die frühere Fassung nutzte weitere Quellen (Deutschlandfunk, ZDFheute, WZ, Yahoo Finance, free-epg.de). Sie erlauben den Abruf direkt aus dem Browser nicht.
 
-**Was nach außen geht:** Jede Quelle sieht die Netzadresse des iPhones. Alpha Vantage bekommt außerdem Börsenkürzel, Suchwort und Schlüssel, epg.pw die Nummern der gewählten Sender, der VRR die Suchen. Beträge, gemerkte Orte und Listen bleiben auf dem Gerät. GitHub liefert die Seiten aus.
+**Was nach außen geht:** Jede Quelle sieht die Netzadresse des iPhones. Alpha Vantage bekommt außerdem Börsenkürzel, Suchwort und Schlüssel, Twelve Data eine gesuchte ISIN, epg.pw die Nummern der gewählten Sender, der VRR die Suchen. Beträge, gemerkte Orte und Listen bleiben auf dem Gerät. GitHub liefert die Seiten aus.
 
 ## VRR-Nutzungsvereinbarung (gilt für Bus & Bahn in beiden Apps)
 

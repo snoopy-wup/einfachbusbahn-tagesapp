@@ -439,7 +439,56 @@ const Daten = (function () {
     })).filter(h => h.type && /^[A-Za-z0-9.\-]{1,20}$/.test(h.symbol)).sort((a, b) => rank(a) - rank(b));
   };
 
+  /* ---------- ISIN: die Kursquelle kennt sie nicht, Twelve Data nennt dazu die Börsenkürzel ---------- */
+  /** Die Eingabe als ISIN in Großbuchstaben, oder "" wenn sie keine sein soll. Leerzeichen dazwischen sind erlaubt;
+      dann zählt sie aber nur mit richtiger Prüfziffer (sonst ist es eher ein Name wie "ishares core 1"). */
+  D.isin = function (text) {
+    const typed = String(text || '').trim().toUpperCase(), isin = typed.replace(/\s+/g, '');
+    if (!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(isin)) return '';
+    return isin === typed || D.isinValid(isin) ? isin : '';
+  };
+  /** Prüfziffer nach ISO 6166: Buchstaben werden zu Zahlen (A = 10), dann jede zweite Ziffer von rechts verdoppeln */
+  D.isinValid = function (isin) {
+    const digits = [...String(isin)].map(c => parseInt(c, 36)).join('');
+    let sum = 0;
+    for (let i = 0; i < digits.length; i++) {
+      const v = Number(digits[digits.length - 1 - i]) * (i % 2 ? 2 : 1);
+      sum += v > 9 ? v - 9 : v;
+    }
+    return sum % 10 === 0;
+  };
+
+  /* Nur Börsen, deren Endung die Kursquelle kennt; in dieser Reihenfolge angezeigt */
+  const VENUES = { XETR: 'DEX', XFRA: 'FRK', XAMS: 'AMS', XPAR: 'PAR', XLON: 'LON' };
+  D.parseIsin = function (list) {
+    const kinds = { ETF: 'ETF', 'Mutual Fund': 'MUTUALFUND', 'Common Stock': 'EQUITY' };
+    const order = Object.keys(VENUES), found = new Map();
+    for (const x of [...(list || [])].sort((a, b) => order.indexOf(a.mic_code) - order.indexOf(b.mic_code))) {
+      const end = VENUES[x.mic_code], symbol = end && x.symbol + '.' + end;
+      // "0P…" sind Fondskennungen einer Datenbank, keine Börsenkürzel
+      if (!symbol || !/^[A-Za-z0-9.\-]{1,20}$/.test(symbol) || /^0P[0-9A-Z]{8}\./.test(symbol) || found.has(symbol)) continue;
+      found.set(symbol, {
+        symbol, name: String(x.instrument_name || x.symbol), type: kinds[x.instrument_type] || '',
+        exchange: EXCHANGES[end], currency: D.currency(symbol, String(x.currency || ''))
+      });
+    }
+    return [...found.values()];
+  };
+
+  async function searchIsin(isin) {
+    if (!D.isinValid(isin)) throw new Error('Diese ISIN stimmt nicht. Bitte auf Tippfehler prüfen.');
+    const fail = 'Die ISIN-Suche antwortet gerade nicht.';
+    const r = await D.cached('isin.' + isin, e => D.now() - e.f < DAY, async () => {
+      const answer = await D.get(QUELLEN.isin + '?' + new URLSearchParams({ symbol: isin, outputsize: '60' }), 'json', fail);
+      if (!answer || !Array.isArray(answer.data)) throw new Error(fail);
+      return D.parseIsin(answer.data);
+    });
+    return { data: r.value, fetched: r.fetched, stale: r.stale, error: r.error };
+  }
+
   async function search(q) {
+    const isin = D.isin(q);
+    if (isin) return searchIsin(isin);
     const r = await D.cached('search.' + q.toLowerCase(), e => D.now() - e.f < DAY, async () => D.parseSearch(await ask({ function: 'SYMBOL_SEARCH', keywords: q })));
     return { data: r.value, fetched: r.fetched, stale: r.stale, error: r.error };
   }

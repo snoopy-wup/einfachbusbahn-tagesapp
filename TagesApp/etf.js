@@ -1,5 +1,6 @@
 /* Reiter ETF: eigene Liste mit Kurs und Tagesveränderung, auf Wunsch Gewinn seit Kauf, Kursverlauf als Diagramm.
-   Beträge bleiben auf dem Handy; an die Kursquelle gehen nur Börsenkürzel, Suchwort und der eigene Schlüssel.
+   Beträge bleiben auf dem Handy; an die Kursquelle gehen nur Börsenkürzel, Suchwort und der eigene Schlüssel,
+   eine gesuchte ISIN geht an Twelve Data.
    Die Quelle liefert Schlusskurse (je Handelstag einen), keine Kurse im Tagesverlauf. */
 'use strict';
 const Money = {
@@ -228,7 +229,7 @@ App.tabs.etf = function (root) {
     const setup = key ? null : keyCard(() => { paint(); load(); });
     if (!entries.length) {
       out.replaceChildren(...[setup, key ? h('div', { class: 'card' }, h('p', { style: 'margin-bottom:12px' },
-        'Noch leer. Suche deinen ETF nach Name oder Börsenkürzel. Den investierten Betrag kannst du dazu eintragen, musst du aber nicht.'), addButton) : null,
+        'Noch leer. Suche deinen ETF nach ISIN, Name oder Börsenkürzel. Den investierten Betrag kannst du dazu eintragen, musst du aber nicht.'), addButton) : null,
         key ? keyLink : null].filter(Boolean));
       return;
     }
@@ -498,12 +499,12 @@ App.tabs.etf = function (root) {
   function add() {
     if (list().length >= MAX) return UI.toast('Die Liste ist voll (' + MAX + ' Einträge).');
     const o = UI.open('ETF suchen');
-    const input = h('input', { type: 'search', placeholder: 'Name oder Kürzel, z. B. EUNL', autocomplete: 'off', autocorrect: 'off', 'aria-label': 'ETF suchen', enterkeyhint: 'search' });
+    const input = h('input', { type: 'search', placeholder: 'ISIN, Name oder Kürzel', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'ETF suchen', enterkeyhint: 'search' });
     const button = h('button', { type: 'button', class: 'btn primary wide searchgo', onclick: () => search() }, icon('search'), 'Suchen');
     const result = h('div', {});
     const note = text => h('p', { class: 'muted empty' }, text);
     let me = 0;
-    result.append(note('Gib den Namen oder das Börsenkürzel ein und tippe auf „Suchen“. Die ISIN kennt diese Kursquelle nicht.'));
+    result.append(note('Am sichersten ist die ISIN aus deiner Abrechnung, zum Beispiel IE00B4L5Y983. Name oder Börsenkürzel gehen auch. Eine ISIN wird bei Twelve Data nachgeschlagen.'));
     o.body.append(input, button, result);
     const kind = type => type === 'EQUITY' ? 'Aktie' : type === 'ETF' ? 'ETF' : type ? 'Fonds' : '';
     const choice = (hit, have) => h('button', { type: 'button', class: 'row', disabled: have.has(hit.symbol), onclick: () => form(hit, null, 2) },
@@ -513,7 +514,8 @@ App.tabs.etf = function (root) {
     async function search() {
       const q = input.value.trim(), mine = ++me;
       if (q.length < 2) return result.replaceChildren(note('Bitte mindestens zwei Zeichen eingeben.'));
-      if (/^[A-Za-z]{2}[A-Za-z0-9]{9}[0-9]$/.test(q)) return result.replaceChildren(note('Das ist eine ISIN. Diese Kursquelle kennt sie nicht: Nimm den Namen oder das Börsenkürzel von deiner Abrechnung.'));
+      const isin = Daten.isin(q);
+      if (isin && !Daten.isinValid(isin)) return result.replaceChildren(note('Diese ISIN stimmt nicht. Bitte auf Tippfehler prüfen.'));
       input.blur();
       result.replaceChildren(UI.spinner('Suche …'));
       try {
@@ -525,10 +527,12 @@ App.tabs.etf = function (root) {
         const extra = direct && !r.data.some(x => x.symbol === direct)
           ? [h('h3', { class: 'section' }, 'Direkt versuchen'),
             h('div', { class: 'card flush list' }, choice({ symbol: direct, name: q.toUpperCase(), exchange: 'Xetra', currency: 'EUR' }, have))] : [];
+        const nothing = isin ? 'Zu dieser ISIN findet sich keine Börse, deren Kurse die App abrufen kann. Das kommt vor allem bei Fonds vor, die nicht an der Börse gehandelt werden.'
+          : 'Nichts gefunden. Versuche die ISIN, das Börsenkürzel oder einen kürzeren Namen.';
         result.replaceChildren(...[
-          r.data.length ? h('div', { class: 'card flush list hits' }, r.data.map(hit => choice(hit, have)))
-            : UI.empty('Nichts gefunden. Versuche das Börsenkürzel oder einen kürzeren Namen.'),
-          ...extra]);
+          r.data.length ? h('div', { class: 'card flush list hits' }, r.data.map(hit => choice(hit, have))) : UI.empty(nothing),
+          isin && r.data.length ? h('p', { class: 'muted small foot' }, 'Am besten „Xetra“ wählen. Die Gewinnrechnung geht nur bei Kursen in Euro.') : null,
+          ...extra].filter(Boolean));
       } catch (e) {
         if (mine === me && !o.closed) result.replaceChildren(UI.empty(e.message, () => { Daten.retry(); search(); }));
       }

@@ -13,5 +13,6 @@ const QUELLEN = {
     { id: 'heise', name: 'heise online', url: 'https://www.heise.de/rss/heise-atom.xml' }
   ],
   tv: 'https://epg.pw/api/epg.json',
-  kurse: 'https://www.alphavantage.co/query'
+  kurse: 'https://www.alphavantage.co/query',
+  isin: 'https://api.twelvedata.com/symbol_search' // nennt zu einer ISIN die Börsenkürzel, ohne Schlüssel
 };

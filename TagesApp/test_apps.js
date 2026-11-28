@@ -214,6 +214,17 @@
   eq('Meldungen der Kursquelle', [burst, day, 'This is a premium endpoint.', 'the parameter apikey is invalid or missing.', 'Invalid API call. Please retry'].map(t => [D.quoteError(t).daily, D.quoteError(t).message.split(' ').slice(0, 3).join(' ')]),
     [[false, 'Zu viele Abrufe'], [true, 'Das Tageslimit der'], [false, 'Dieser Abruf ist'], [false, 'Der Schlüssel wird'], [false, 'Zu diesem Kürzel']]);
 
+  /* ISIN */
+  eq('ISIN erkennen', ['IE00B4L5Y983', ' ie00b4l5y983 ', 'IE00 B4L5 Y983', 'EUNL', 'ishares core 1', 'IE00B4L5Y98', 'MSCI World'].map(D.isin),
+    ['IE00B4L5Y983', 'IE00B4L5Y983', 'IE00B4L5Y983', '', '', '', '']);
+  eq('Prüfziffer richtig', ['IE00B4L5Y983', 'IE00B3RBWM25', 'IE00BK5BQT80', 'DE0007164600', 'US0378331005'].map(D.isinValid), [true, true, true, true, true]);
+  eq('Tippfehler erkannt', ['IE00B4L5Y984', 'IE00B4L5Y938', 'IE00B4L5Y893'].map(D.isinValid), [false, false, false]);
+  const venue = (symbol, mic_code, currency, instrument_type = 'ETF') => ({ symbol, mic_code, currency, instrument_type, instrument_name: 'MSCI World' });
+  const listings = [venue('SWDA', 'XLON', 'GBp'), venue('EUNL', 'XMUN', 'EUR'), venue('IWDA', 'XAMS', 'EUR'), venue('EUNL', 'XFRA', 'EUR'), venue('EUNL', 'XETR', 'EUR'),
+    venue('IS.FF101', 'XTAE', 'ILA'), venue('IWDA', 'XLON', 'USD'), venue('EUNL', 'XETR', 'EUR'), venue('<b>', 'XETR', 'EUR'), venue('0P00000RQC', 'XFRA', 'EUR', 'Mutual Fund')];
+  eq('Börsen zur ISIN: Xetra zuerst, nur bekannte, ohne Doppelte', D.parseIsin(listings).map(h => [h.symbol, h.exchange, h.currency]),
+    [['EUNL.DEX', 'Xetra', 'EUR'], ['EUNL.FRK', 'Frankfurt', 'EUR'], ['IWDA.AMS', 'Amsterdam', 'EUR'], ['SWDA.LON', 'London', 'GBp'], ['IWDA.LON', 'London', 'USD']]);
+
   /* Abrufe mit nachgestellten Antworten: sparsam, mit altem Stand bei Störungen */
   async function online() {
     if (!['', 'localhost', '127.0.0.1'].includes(location.hostname)) return;
@@ -231,6 +242,7 @@
       const reply = body => ({ ok: true, json: async () => body, text: async () => body });
       if (u.pathname.endsWith('bezahlsender.txt')) return reply('Sky*\n');
       if (u.host === 'www.tagesschau.de') return reply(rss);
+      if (u.host === 'api.twelvedata.com') return reply({ data: u.searchParams.get('symbol') === 'IE00B4L5Y983' ? listings : [], status: 'ok' });
       if (u.host === 'epg.pw') return reply({ epg_list: [epg('10:00', 'Vormittag', ''), epg('19:15', 'Abend ' + u.searchParams.get('channel_id'), '')] });
       if (quoteNote) return reply({ Information: quoteNote });
       if (u.searchParams.get('function') === 'TIME_SERIES_WEEKLY') return reply({ 'Weekly Time Series': { '2020-01-03': { '4. close': '50' }, '2026-11-20': { '4. close': '99' }, '2026-11-27': { '4. close': '101' } } });
@@ -302,10 +314,20 @@
       eq('Kaufkurs aus Tageskursen', [c.data.price, c.data.weekly], [100, false]);
       c = await D.api('close', { symbol: 'ABC.DEX', date: '2019-12-30' });
       eq('alter Kaufkurs aus Wochenkursen', [c.data.price, c.data.weekly, count()], [50, true, 0]);
+      count();
+      let i = await D.api('search', { q: 'ie00 b4l5 y983' });
+      eq('ISIN-Suche', [i.data[0].symbol, i.data.length], ['EUNL.DEX', 5]);
+      eq('ISIN geht an Twelve Data, ohne Schlüssel', [calls.length, calls[0].startsWith(QUELLEN.isin), /apikey|PRUEF/.test(calls[0])], [1, true, false]);
+      count();
+      await D.api('search', { q: 'IE00B4L5Y983' });
+      eq('ISIN gemerkt', count(), 0);
+      eq('unbekannte ISIN', (await D.api('search', { q: 'DE0007164600' })).data, []);
+      eq('falsche ISIN ohne Abruf', (count(), [await problem(() => D.api('search', { q: 'IE00B4L5Y984' })), count()]), ['Diese ISIN stimmt nicht. Bitte auf Tippfehler prüfen.', 0]);
       quoteNote = day;
       eq('Tageslimit gemeldet', (await problem(() => D.api('quote', { symbol: 'NEU.DEX', range: '1m' }))).startsWith('Das Tageslimit'), true);
       count();
       eq('danach Pause ohne Abruf', [(await problem(() => D.api('search', { q: 'welt' }))).startsWith('Das Tageslimit'), count()], [true, 0]);
+      eq('ISIN-Suche geht trotz Pause', [(await D.api('search', { q: 'IE00B3RBWM25' })).data.length, count()], [0, 1]);
       clock += 2 * 3600000;
       quoteNote = null;
       D.retry();
