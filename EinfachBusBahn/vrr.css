@@ -83,3 +83,19 @@ button.active strong { font-size: 19px; }
 .dep-time { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 .dep-time .tm { align-items: flex-end; font-size: 19px; }
 .dep-time .sub { font-size: 14px; color: var(--muted); }
+
+/* Meldungen der Auskunft */
+.alertchip { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-weight: 650; }
+.alertchip .icon, .msg summary .icon { width: 20px; height: 20px; flex: none; }
+.msgs { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.dep-wrap > .msgs { margin: 0 14px 12px; }
+.msg { border-left: 4px solid var(--warn); background: var(--soft); border-radius: 8px; font-size: 15px; }
+.msg.info { border-left-color: var(--accent); }
+.msg summary { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; cursor: pointer; list-style: none; font-weight: 600; }
+.msg summary::-webkit-details-marker { display: none; }
+.msg summary .icon { color: var(--warn); margin-top: 1px; }
+.msg.info summary .icon { color: var(--accent); }
+.msg summary > span { min-width: 0; overflow-wrap: anywhere; }
+.msg:not([open]) summary > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.msg-body { padding: 0 10px 10px 38px; }
+.msg-body p { margin: 0 0 6px; overflow-wrap: anywhere; }

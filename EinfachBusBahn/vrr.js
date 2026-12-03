@@ -24,6 +24,30 @@
     'Fahrplanauskünfte werden durch den Lizenzgeber zur Verfügung gestellt. Alle Angaben ohne Gewähr. ',
     h('a', { href: config().quelle || 'https://www.vrr.de', target: '_blank', rel: 'noopener noreferrer' }, 'Quelle: Verkehrsverbund Rhein-Ruhr (VRR)'));
   const MIN_SEARCH = 3; // erst ab drei Zeichen fragen (§ 6.2)
+
+  /* ---------- Meldungen der Auskunft (Störungen, Umleitungen) ---------- */
+  const warnings = list => (list || []).filter(m => m.level === 'warn');
+  const countText = n => n + (n === 1 ? ' Meldung' : ' Meldungen');
+  /** Kurzer Hinweis für Listen: "Meldung" bzw. "2 Meldungen" mit Warnzeichen; null, wenn keine Meldung vorliegt */
+  const alertChip = n => n ? h('span', { class: 'alertchip' }, icon('alert'), countText(n)) : null;
+  const untilText = ms => {
+    const day = A.dayLabel(ms);
+    return 'Gilt bis ' + (day ? day + ', ' : '') + A.hm(ms) + ' Uhr.';
+  };
+  /** Aufklappbare Meldungen. choice merkt, was angetippt wurde; def: ob sie von sich aus offen sind */
+  function messageList(list, choice, def) {
+    if (!list || !list.length) return null;
+    return h('div', { class: 'msgs' }, list.map(m => {
+      const d = h('details', { class: 'msg ' + m.level },
+        h('summary', {}, icon(m.level === 'warn' ? 'alert' : 'info'), h('span', {}, m.head)),
+        h('div', { class: 'msg-body' },
+          m.text ? h('p', {}, m.text) : null,
+          m.until ? h('p', { class: 'muted small' }, untilText(m.until)) : null));
+      d.open = choice.has(m.id) ? choice.get(m.id) : def;
+      d.addEventListener('toggle', () => choice.set(m.id, d.open));
+      return d;
+    }));
+  }
   const TYPE = { stop: 'Haltestelle', street: 'Straße', singlehouse: 'Adresse', address: 'Adresse', poi: 'Ziel', locality: 'Ort', crossing: 'Kreuzung' };
 
   const same = (a, b) => Boolean(a && b && a.id === b.id);
@@ -282,11 +306,12 @@
       h('span', { class: 'trip-sub' },
         h('span', { class: state.level }, state.text),
         count ? h('span', {}, 'los ' + count) : A.dayLabel(start) ? h('span', {}, A.dayLabel(start)) : null,
-        h('span', {}, trip.transfers === 0 ? 'direkt' : trip.transfers + '× umsteigen')),
+        h('span', {}, trip.transfers === 0 ? 'direkt' : trip.transfers + '× umsteigen'),
+        alertChip(warnings(A.tripMessages(trip)).length)),
       first ? h('span', { class: 'trip-from muted small' }, 'ab ' + first.from.name + (first.from.platform ? ', ' + first.from.platform : '')) : null);
   }
 
-  function legViews(trip, open) {
+  function legViews(trip, open, choice) {
     const changes = new Map(A.transfers(trip).map(t => [t.leg, t]));
     const nodes = [];
     trip.legs.forEach((l, i) => {
@@ -318,7 +343,8 @@
         stop(l.from, 'Abfahrt fällt aus'),
         h('div', { class: 'ride-line' }, lineChip(l.line), h('span', { class: 'grow' }, l.line.full + ' → ' + l.direction, h('span', { class: 'sub ' + state.level }, state.text))),
         det,
-        stop(l.to, 'Hält dort nicht')));
+        stop(l.to, 'Hält dort nicht'),
+        messageList(l.messages, choice, true)));
     });
     return nodes;
   }
@@ -351,7 +377,7 @@
   /** shownSince: von wann die angezeigten Zeiten sind */
   function showTrip(trip, from, to, onChange, shownSince) {
     const o = UI.open('Verbindung');
-    const open = new Set();
+    const open = new Set(), choice = new Map();
     // 0 = noch nie aktuell (gespeicherte Fahrt)
     let stand = shownSince === undefined ? Date.now() : shownSince, reached = true, busy = false;
     const key = A.tripKey(trip);
@@ -383,7 +409,7 @@
             onChange();
           }
         }, active ? 'Nicht mehr merken' : 'Diese Fahrt merken'),
-        ...legViews(trip, open),
+        ...legViews(trip, open, choice),
         h('div', { class: 'stand' }, h('span', {}, standText()),
           h('button', { type: 'button', class: 'iconbtn', 'aria-label': 'Aktualisieren', onclick: refresh }, icon('refresh'))),
         sourceNote());
@@ -537,7 +563,8 @@
         h('span', { class: 'small' }, 'Meine Fahrt nach ' + title(a.to)),
         h('strong', {}, step.title),
         step.detail ? h('span', {}, step.detail) : null,
-        h('span', { class: 'small' }, [step.at ? A.countdown(step.at) : '', state.text, 'Ankunft ' + A.hm(A.end(a.trip))].filter(Boolean).join(' · '))));
+        h('span', { class: 'small' }, [step.at ? A.countdown(step.at) : '', state.text, 'Ankunft ' + A.hm(A.end(a.trip))].filter(Boolean).join(' · ')),
+        warnings(A.tripMessages(a.trip)).length ? h('span', { class: 'small' }, '⚠ ' + countText(warnings(A.tripMessages(a.trip)).length) + ' zur Fahrt: antippen') : null));
     }
 
     async function resolve(p) {
@@ -674,6 +701,7 @@
     const el = h('div', {});
     let stop = store.get('vrr.board', null) || filled().find(f => f.type === 'stop') || null;
     let limit = 15, run = 0, last = null, error = '';
+    const choice = new Map();
 
     const head = h('div', {}), chips = h('div', { class: 'chips' }), out = h('div', { 'aria-live': 'polite' });
     el.append(head, chips, out);
@@ -713,11 +741,13 @@
       }
       const rows = last.list.map(d => {
         const state = A.delayState(d.plan, d.est, d.cancelled);
-        return h('div', { class: 'row dep' }, lineChip(d.line),
+        const row = h('div', { class: 'row dep' }, lineChip(d.line),
           h('span', { class: 'grow' }, h('span', { class: 'strong' }, d.dest),
             h('span', { class: 'sub' }, d.platform ? d.platform + ' · ' : '', h('span', { class: state.level }, state.text))),
           h('span', { class: 'dep-time' }, timeBox(d.plan, d.est, d.cancelled),
             h('span', { class: 'sub' }, d.cancelled ? '' : A.countdown(d.time) || A.dayLabel(d.time))));
+        const msgs = messageList(warnings(d.messages), choice, false);
+        return msgs ? h('div', { class: 'dep-wrap' }, row, msgs) : row;
       });
       out.replaceChildren(
         h('div', { class: 'stand' }, h('span', {}, 'Stand ' + A.hm(last.at) + ' Uhr'),

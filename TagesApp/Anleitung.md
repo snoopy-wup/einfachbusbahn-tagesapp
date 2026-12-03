@@ -48,6 +48,7 @@ Dasselbe steht in der TagesApp im Reiter **Bus & Bahn**.
 - **Jetzt / Abfahrt / Ankunft:** für eine eigene Zeit Datum und Uhrzeit wählen, dann „Verbindung suchen“.
 - Eine Verbindung antippen zeigt Gleise, Zwischenhalte und Umsteigezeit. **„Diese Fahrt merken“** hält sie oben fest und zeigt den nächsten Schritt.
 - **Abfahrten:** Haltestelle wählen oder „Haltestellen in der Nähe“.
+- **Meldungen:** Betrifft eine Störung, Umleitung, Sperrung oder ein Teilausfall eine Fahrt, zeigt die App ein Warnzeichen mit dem Text des VRR: in der Verbindungsliste („1 Meldung“), bei den Abfahrten unter der Zeile und bei „Meine Fahrt“. Antippen klappt den ganzen Text auf. Die App kennt nur, was der VRR meldet; kommt eine Meldung dort spät, erscheint sie auch hier spät.
 
 ### Meine Orte (Standort und 10 eigene Plätze)
 
@@ -104,7 +105,7 @@ Ausgerichtet auf die [„Nutzungsvereinbarung API“](https://www.opendata-oepnv
 
 | Vorgabe | So macht es die App |
 |---|---|
-| § 3.1 Live-Abfragen | Aktuelle Zeiten und Abfahrten werden nicht gespeichert. Von „Meine Fahrt“ bleiben nur die geplanten Angaben auf dem Gerät. Angezeigtes lädt von selbst nach (vom VRR noch zu bestätigen) |
+| § 3.1 Live-Abfragen | Aktuelle Zeiten, Abfahrten und Störungsmeldungen werden nicht gespeichert. Von „Meine Fahrt“ bleiben nur die geplanten Angaben auf dem Gerät. Angezeigtes lädt von selbst nach (vom VRR noch zu bestätigen) |
 | § 4.3 Quellenangabe | Unter Suchtreffern, Verbindungen, Abfahrten und Fahrt: der vorgeschriebene Satz und ein Link zum VRR |
 | § 6.2 gegen Massenabruf | Suche erst ab 3 Zeichen; höchstens 30 Anfragen je Minute und 600 je Stunde pro Gerät |
 | §§ 6.2, 7.3 Abschalten, Löschen | Abschalter: Die Fahrplanauskunft stoppt und löscht die gespeicherten Fahrplandaten (auch „Meine Orte“), sobald das Gerät die neue Einstellung geladen hat |

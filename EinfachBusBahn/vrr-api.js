@@ -149,6 +149,80 @@
     return stop.isCancelled === true || mentions(status, which) || mentions(status, 'TRIP_CANCELLED');
   }
 
+  /* ---------- Meldungen der Auskunft: Störungen, Umleitungen, Hinweise ----------
+     Sie gelten nur für den Moment und werden wie die aktuellen Zeiten nicht gespeichert (§ 3.1). */
+  const WARN_WORDS = /ausfall|ausfäll|fällt|fallen aus|entfäll|sperr|störung|umleitung|ersatzverkehr|verspät|beeinträchtigt|streik|verlegt|baustelle|bauarbeit|nicht (mehr )?(bedient|angefahren)|halten (bis auf weiteres )?nicht/i;
+  const PRIORITY = { veryHigh: 4, high: 3, normal: 2, low: 1, veryLow: 0 };
+
+  /** Reiner Text aus einem Feld mit HTML; nichts davon wird ausgeführt oder nachgeladen */
+  API.plainText = function (markup) {
+    const spaced = String(markup || '').replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '$& ');
+    const doc = new DOMParser().parseFromString(spaced, 'text/html');
+    doc.querySelectorAll('script, style').forEach(n => n.remove());
+    return (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
+  };
+  /** "2026-12-03T10:00" in deutscher Ortszeit als ms */
+  API.fromLocal = function (text) {
+    for (const zone of ['+01:00', '+02:00']) {
+      const ms = Date.parse(text + ':00' + zone);
+      if (!Number.isNaN(ms) && API.localInput(ms) === text) return ms;
+    }
+    return Date.parse(text + ':00+01:00'); // die ausgefallene Stunde der Zeitumstellung
+  };
+  /** "03/12/2026 10:00 - 03/12/2026 12:30" als {from, to} in ms, sonst null */
+  function validity(text) {
+    const m = /(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)\s*-\s*(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/.exec(String(text || ''));
+    return m ? { from: API.fromLocal(`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}`), to: API.fromLocal(`${m[8]}-${m[7]}-${m[6]}T${m[9]}:${m[10]}`) } : null;
+  }
+  const cut = (text, limit) => {
+    if (text.length <= limit) return text;
+    const part = text.slice(0, limit), space = part.lastIndexOf(' ');
+    return (space > 0 ? part.slice(0, space) : part).replace(/[ ,;:.]+$/, '') + ' …';
+  };
+
+  /** Meldungen zu einer Fahrt oder Abfahrt (infos der Auskunft), gültig um die Zeit at.
+      Gezeigt werden Meldungen zur Fahrt selbst und Hinweise zu Linie oder Haltestelle, wenn sie von Ausfall, Störung,
+      Umleitung o. Ä. handeln; Werbung und allgemeine Hinweise nicht. Ergebnis: [{id, head, text, level, until}], Wichtiges zuerst. */
+  API.parseInfos = function (infos, at = Date.now()) {
+    const out = [], seen = new Set();
+    for (const i of Array.isArray(infos) ? infos : []) {
+      const link = (i.infoLinks || [])[0] || {};
+      const title = API.plainText(link.title || link.subtitle);
+      let body = API.plainText(link.content || link.additionalText);
+      const id = String(i.id || title + '|' + body);
+      if (seen.has(id) || (!title && !body)) continue;
+      seen.add(id);
+      const kind = i.type || (i.properties && i.properties.infoType) || '';
+      const priority = PRIORITY[i.priority] === undefined ? 2 : PRIORITY[i.priority];
+      const warn = WARN_WORDS.test(title + ' ' + body);
+      if (kind !== 'tripMessage' && !warn) continue;
+      const v = validity(i.properties && i.properties.incidentDateTime);
+      if (v && at >= 0 && (at < v.from - 2 * 3600000 || at > v.to + 3600000)) continue;
+      if (title && body.startsWith(title)) body = body.slice(title.length).replace(/^[\s.:–-]+/, '');
+      if (title) { // beginnt der Text mit Sätzen, die schon in der Überschrift stehen, weglassen
+        let drop = 0;
+        for (let k = body.indexOf('. '); k >= 0; k = body.indexOf('. ', k + 1)) {
+          if (k >= 20 && title.toLowerCase().includes(body.slice(0, k).toLowerCase())) drop = k + 2;
+        }
+        body = body.slice(drop);
+      }
+      let head = title || body, text = title ? body : '';
+      if (title && title.length <= 14 && body) { head = body; text = ''; } // "Störung." allein sagt nichts
+      if (text === head) text = '';
+      out.push({
+        id, kind, priority, level: warn || priority >= 3 ? 'warn' : 'info', head: cut(head, 240), text: cut(text, 700),
+        until: v && v.to < Date.now() + 30 * 86400000 ? v.to : 0
+      });
+    }
+    return out.sort((a, b) => b.priority - a.priority || (b.kind === 'tripMessage') - (a.kind === 'tripMessage'));
+  };
+  /** Alle Meldungen einer Verbindung, jede nur einmal */
+  API.tripMessages = trip => {
+    const found = new Map();
+    for (const l of trip.legs) for (const m of l.messages || []) if (!found.has(m.id)) found.set(m.id, m);
+    return [...found.values()];
+  };
+
   /* ---------- Orte suchen ---------- */
   function place(l) {
     const type = l.type || 'stop';
@@ -194,7 +268,7 @@
       const time = API.ms(est || plan);
       if (cancelled && time < now - 10 * 60000) continue; // längst vergangene Ausfälle weglassen
       out.push({
-        line, plan, est, cancelled, time,
+        line, plan, est, cancelled, time, messages: API.parseInfos(e.infos, time),
         dest: (e.transportation && e.transportation.destination && e.transportation.destination.name) || '?',
         platform: platform(e.location || {}, isTrain(line.cls))
       });
@@ -225,7 +299,8 @@
       walk,
       from: end(leg.origin || {}, 'departure', 'DEPARTURE_CANCELLED', gone),
       to: end(leg.destination || {}, 'arrival', 'ARRIVAL_CANCELLED', gone),
-      walkSeconds: walk ? leg.duration || 0 : 0
+      walkSeconds: walk ? leg.duration || 0 : 0,
+      messages: walk ? [] : API.parseInfos(leg.infos, API.ms(leg.origin && leg.origin.departureTimePlanned))
     };
     if (!walk) {
       l.line = lineInfo(tr);
@@ -336,7 +411,7 @@
     return {
       ...trip,
       legs: trip.legs.map(l => ({
-        ...l, from: end(l.from), to: end(l.to),
+        ...l, from: end(l.from), to: end(l.to), messages: [],
         ...(l.via ? { via: l.via.map(v => ({ ...v, time: v.plan || '' })) } : {})
       }))
     };
@@ -426,6 +501,7 @@
       end.cancelled = gone || stopCancelled(s, which);
       end.platform = platform(s, train) || end.platform;
     };
+    l.messages = API.parseInfos(leg.infos, API.ms(l.from.plan));
     apply(l.from, from, 'departureTimeEstimated', 'DEPARTURE_CANCELLED');
     apply(l.to, to, 'arrivalTimeEstimated', 'ARRIVAL_CANCELLED');
     if (gone) l.from.cancelled = l.to.cancelled = true;

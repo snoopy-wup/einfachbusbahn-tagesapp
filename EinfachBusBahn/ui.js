@@ -38,7 +38,9 @@
     up: 'M6 15l6-6 6 6',
     down: 'M6 9l6 6 6-6',
     chevron: 'M9 5l7 7-7 7',
-    trash: 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10 11v5.500M14 11v5.500'
+    trash: 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13M10 11v5.500M14 11v5.500',
+    alert: 'M12 4l9 16H3zM12 10v4.500M12 17.500h.01',
+    info: 'M12 3a9 9 0 110 18 9 9 0 010-18zM12 11v5.500M12 7.500h.01'
   };
   UI.icon = function (name) {
     const ns = 'http://www.w3.org/2000/svg';

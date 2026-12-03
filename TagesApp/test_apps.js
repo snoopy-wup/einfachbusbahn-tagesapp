@@ -114,6 +114,45 @@
   try { A.applyStopTimes(live.legs[1], { leg: { stopSequence: [] } }); } catch (e) { thrown = true; }
   eq('fremde Fahrt abgelehnt', thrown, true);
 
+  /* Meldungen der Auskunft */
+  const msg = (over = {}) => ({
+    id: 'M1', type: 'tripMessage', priority: 'normal', properties: { incidentDateTime: '28/11/2026 09:00 - 28/11/2026 15:00' },
+    infoLinks: [{ title: 'Strecke zw. A und B beeinträchtigt', content: '<p>Es kommt zu Verspätungen und <b>Teilausfällen</b>.</p><script>x()</' + 'script>' }], ...over
+  });
+  const read = (infos, when = '12:00') => A.parseInfos(infos, at(when));
+  const one = read([msg()])[0];
+  eq('Meldung lesen', [one.head, one.text, one.level], ['Strecke zw. A und B beeinträchtigt', 'Es kommt zu Verspätungen und Teilausfällen.', 'warn']);
+  const echo = read([msg({ infoLinks: [{ title: 'Strecke zw. A und B beeinträchtigt - Reparatur', content: 'Strecke zw. A und B beeinträchtigt. Das Ende ist unklar.' }] })])[0];
+  eq('Überschrift nicht wiederholen', [echo.head, echo.text], ['Strecke zw. A und B beeinträchtigt - Reparatur', 'Das Ende ist unklar.']);
+  eq('Meldung gilt bis', A.hm(one.until), '15:00');
+  const when = range => ({ properties: { incidentDateTime: range } });
+  eq('nur gültige Meldungen', [read([msg(when('29/11/2026 00:00 - 29/11/2026 00:00'))]).length, read([msg(when('28/11/2026 06:00 - 28/11/2026 09:00'))]).length,
+    read([msg(when('28/11/2026 06:00 - 28/11/2026 09:00'))], '09:30').length, read([msg(when('28/11/2026 13:00 - 28/11/2026 14:00'))]).length, read([msg(when('09/11/2026 04:00 - 31/12/2500 10:37'))]).length], [0, 0, 1, 1, 1]);
+  const line = (title, content, over) => msg({ id: title, type: 'lineInfo', infoLinks: [{ title, content }], properties: {}, ...over });
+  eq('Werbung nicht', read([line('Mit der Rheinbahn durch die Vorweihnachtszeit', 'Hier alle Infos')]).length, 0);
+  eq('Umleitung der Linie', read([line('Umleitung 611: Pahlkestraße', 'Ab dem 09.11. wird die Linie 611 umgeleitet.')]).map(m => [m.head, m.level]), [['Umleitung 611: Pahlkestraße', 'warn']]);
+  const generic = read([msg({ infoLinks: [{ title: 'Störung.', content: 'Eine Reparatur an der Strecke beeinträchtigt den Bahnverkehr.' }] })])[0];
+  eq('allgemeine Überschrift', [generic.head, generic.text], ['Eine Reparatur an der Strecke beeinträchtigt den Bahnverkehr.', '']);
+  const calm = read([msg({ id: 'M2', infoLinks: [{ title: 'Information.', content: 'Bordrestaurant geschlossen.' }] })])[0];
+  eq('Hinweis ohne Störung', calm.level, 'info');
+  eq('jede Meldung einmal, Wichtiges zuerst', read([msg({ id: 'a', priority: 'low' }), msg({ id: 'b', priority: 'high' }), msg({ id: 'a', priority: 'low' })]).map(m => m.id), ['b', 'a']);
+  eq('ohne Angaben', [read(undefined).length, read([{}]).length], [0, 0]);
+  eq('Ortszeit', [A.fromLocal('2026-11-28T12:00') === at('12:00'), A.fromLocal('2027-07-01T12:00') === Date.parse('2027-07-01T12:00:00+02:00')], [true, true]);
+
+  const flagged = journey('10:20', '10:25');
+  flagged.legs[1].infos = [msg()];
+  flagged.legs[2].infos = [msg(), msg({ id: 'M3', priority: 'high', infoLinks: [{ title: 'Ersatzverkehr', content: 'Busse statt Bahn.' }] })];
+  const withMsgs = parse(flagged);
+  eq('Meldungen je Abschnitt', withMsgs.legs.map(l => l.messages.length), [0, 1, 2, 0]);
+  eq('Meldungen der Verbindung, jede einmal', A.tripMessages(withMsgs).map(m => m.id), ['M1', 'M3']);
+  eq('Meldungen nicht gespeichert', [A.planOnly(withMsgs).legs.map(l => l.messages.length).join(''), A.tripMessages(A.planOnly(withMsgs)).length], ['0000', 0]);
+  eq('alte gespeicherte Fahrt ohne Meldungen', A.tripMessages({ legs: [{ walk: false }] }), []);
+  const board = A.parseDepartures({ stopEvents: [ev('10:20', '10:20', { infos: [msg()] }), ev('10:30', '10:30')] }, 5, at('10:00'));
+  eq('Meldung bei der Abfahrt', board.map(d => d.messages.length), [1, 0]);
+  A.applyStopTimes(withMsgs.legs[1], { leg: { infos: [msg({ id: 'N1' }), msg({ id: 'N2' })], stopSequence: [
+    { id: 'de:1:A:0:1', departureTimePlanned: iso('10:08'), departureTimeEstimated: iso('10:08') }, { id: 'de:1:B:0:9', arrivalTimePlanned: iso('10:20') }] } });
+  eq('Aktualisieren erneuert die Meldungen', withMsgs.legs[1].messages.map(m => m.id), ['N1', 'N2']);
+
   /* Geld */
   eq('Zahlen', ['10000', '10.000', '10.000,50', '88,33', '88.33', '1.234.567', '5.000 €', '0.125', 'abc', '1,2,3', '-5', ''].map(Money.parse),
     [10000, 10000, 10000.5, 88.33, 88.33, 1234567, 5000, 0.125, -1, -1, -1, -1]);
