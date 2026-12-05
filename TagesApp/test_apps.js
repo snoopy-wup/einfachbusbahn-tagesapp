@@ -271,7 +271,7 @@
     const keep = new Map(own().map(k => [k, localStorage.getItem(k)]));
     own().forEach(k => localStorage.removeItem(k));
     const real = { fetch: D.fetch, now: D.now, gap: D.gap };
-    let clock = at('12:00'), calls = [], broken = false, quoteNote = null;
+    let clock = at('12:00'), calls = [], broken = false, quoteNote = null, tvFile = 'ok';
     D.now = () => clock;
     D.gap = 0;
     D.fetch = async url => {
@@ -282,6 +282,12 @@
       if (u.pathname.endsWith('bezahlsender.txt')) return reply('Sky*\n');
       if (u.host === 'www.tagesschau.de') return reply(rss);
       if (u.host === 'api.twelvedata.com') return reply({ data: u.searchParams.get('symbol') === 'IE00B4L5Y983' ? listings : [], status: 'ok' });
+      if (u.host === 'raw.githubusercontent.com') {
+        if (tvFile === 'missing') return { ok: false, json: async () => ({}), text: async () => '' };
+        const stand = new Date(tvFile === 'stale' ? clock - 40 * 3600000 : clock).toISOString();
+        const sec = hm => Date.parse('2026-11-28T' + hm + ':00+00:00') / 1000;
+        return reply({ stand, von: 'free-epg.de', shows: [[sec('10:00'), sec('19:15'), 'Vormittag', ''], [sec('19:15'), sec('21:00'), 'Abend ' + decodeURIComponent(u.pathname.split('/').pop()).replace(/\.json$/, ''), 'x']] });
+      }
       if (u.host === 'epg.pw') return reply({ epg_list: [epg('10:00', 'Vormittag', ''), epg('19:15', 'Abend ' + u.searchParams.get('channel_id'), '')] });
       if (quoteNote) return reply({ Information: quoteNote });
       if (u.searchParams.get('function') === 'TIME_SERIES_WEEKLY') return reply({ 'Weekly Time Series': { '2020-01-03': { '4. close': '50' }, '2026-11-20': { '4. close': '99' }, '2026-11-27': { '4. close': '101' } } });
@@ -316,6 +322,27 @@
       let t = await D.api('tv', { channels: 'Das Erste|zdf_neo|Gibtsnicht' });
       eq('Programm: Sender gefunden', t.channels.map(c => [c.name, c.found, c.shows.length]), [['Das Erste', true, 2], ['zdf_neo', true, 2], ['Gibtsnicht', false, 0]]);
       eq('Programm: ein Abruf je Sender und die Liste', [count(), t.error], [3, '']);
+      eq('Programm: Daten von free-epg.de über GitHub, nicht von epg.pw', [t.channels[0].shows[1][2], t.channels[1].shows[1][2]], ['Abend daserste', 'Abend zdfneo']);
+      D.reset();
+      count();
+      Object.keys(localStorage).filter(k => k.startsWith('cache.d.tv.')).forEach(k => localStorage.removeItem(k));
+      tvFile = 'missing';
+      t = await D.api('tv', { channels: 'Das Erste' });
+      eq('Datei fehlt: Reserve epg.pw', [t.channels[0].shows.length, t.error, calls.some(u => u.startsWith(QUELLEN.tv))], [2, '', true]);
+      D.reset();
+      count();
+      Object.keys(localStorage).filter(k => k.startsWith('cache.d.tv.')).forEach(k => localStorage.removeItem(k));
+      tvFile = 'stale';
+      t = await D.api('tv', { channels: 'Das Erste' });
+      eq('Datei zu alt: Reserve epg.pw', [t.channels[0].shows.length, calls.some(u => u.startsWith(QUELLEN.tv))], [2, true]);
+      eq('Prüfung der Datei', [D.tvDatei(null, 0).length, D.tvDatei({ shows: [] }, 0).length, D.tvDatei({ stand: '2026-11-28T00:00:00Z', shows: [[1, 2, 'A', 'b'], [1, 2, ''], 'x'] }, Date.parse('2026-11-28T10:00:00Z')).length,
+        D.tvDatei({ stand: '2026-11-28T00:00:00Z', shows: [[1, 2, 'A']] }, Date.parse('2026-11-30T00:00:00Z')).length], [0, 0, 1, 0]);
+      tvFile = 'ok';
+      Object.keys(localStorage).filter(k => k.startsWith('cache.d.tv.')).forEach(k => localStorage.removeItem(k));
+      D.reset();
+      count();
+      t = await D.api('tv', { channels: 'Das Erste|zdf_neo' });
+      count();
       await D.api('tv', { channels: 'Das Erste|zdf_neo' });
       eq('Programm gemerkt', count(), 0);
       eq('gemerkter Stand sofort', D.tvSaved(['Das Erste']).channels[0].shows.length, 2);

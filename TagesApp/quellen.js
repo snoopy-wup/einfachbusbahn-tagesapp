@@ -12,6 +12,9 @@ const QUELLEN = {
     { id: 'dw', name: 'Deutsche Welle', url: 'https://rss.dw.com/xml/rss-de-all' },
     { id: 'heise', name: 'heise online', url: 'https://www.heise.de/rss/heise-atom.xml' }
   ],
+  // Fernsehprogramm: eine kleine Datei je Sender, täglich mehrmals von einem GitHub-Auftrag aus den Daten von free-epg.de erzeugt
+  // (tools/tv_umsetzer.py, .github/workflows/tv.yml). Reserve: epg.pw, wenn eine Datei fehlt oder zu alt ist.
+  tvDaten: 'https://raw.githubusercontent.com/snoopy-wup/einfachbusbahn-tagesapp/tvdaten/kanal/',
   tv: 'https://epg.pw/api/epg.json',
   kurse: 'https://www.alphavantage.co/query',
   isin: 'https://api.twelvedata.com/symbol_search' // nennt zu einer ISIN die Börsenkürzel, ohne Schlüssel

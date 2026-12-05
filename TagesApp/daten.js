@@ -1,4 +1,4 @@
-/* Datenabruf direkt vom Gerät: Nachrichten (RSS/Atom), Fernsehprogramm (epg.pw) und Kurse (Alpha Vantage).
+/* Datenabruf direkt vom Gerät: Nachrichten (RSS/Atom), Fernsehprogramm (free-epg.de über GitHub, Reserve epg.pw) und Kurse (Alpha Vantage).
    Die Reiter fragen über App.api() und bekommen immer {data, fetched, stale, error} bzw. beim Programm
    {fetched, error, channels}. Gemerkt wird der letzte Stand auf dem Gerät, damit sparsam abgefragt wird. */
 'use strict';
@@ -210,10 +210,28 @@ const Daten = (function () {
     return days.map(d => d.replace(/-/g, ''));
   };
 
-  function loadChannel(id, days) {
-    const key = 'tv.' + id, wanted = days.join(',');
+  /** Die Datei eines Senders (Quelle: free-epg.de über GitHub) als [[Beginn, Ende, Titel, Beschreibung, ""]] in Sekunden.
+      Leer, wenn sie nicht stimmt oder zu alt ist (dann gilt die Reserve). */
+  D.tvDatei = function (answer, now) {
+    if (!answer || !Array.isArray(answer.shows)) return [];
+    const stand = Date.parse(answer.stand);
+    if (Number.isFinite(stand) && now - stand > 36 * HOUR) return []; // der Auftrag bei GitHub läuft nicht mehr
+    return answer.shows.filter(s => Array.isArray(s) && Number.isFinite(s[0]) && Number.isFinite(s[1]) && typeof s[2] === 'string' && s[2])
+      .map(s => [s[0], s[1], s[2], typeof s[3] === 'string' ? s[3] : '', '']);
+  };
+
+  function loadChannel(c, days) {
+    const key = 'tv.' + c.id, wanted = days.join(',');
     return D.cached(key, e => e.v.days === wanted && D.now() - e.f < 3 * HOUR, async () => {
       const fail = 'Das Fernsehprogramm konnte nicht geladen werden.';
+      // 1. Die Datei dieses Senders (free-epg.de über GitHub)
+      try {
+        const file = await D.get(QUELLEN.tvDaten + encodeURIComponent(D.channelKey(c.name)) + '.json', 'json', fail);
+        const shows = D.tvDatei(file, D.now());
+        if (shows.length) return { days: wanted, shows };
+      } catch (e) { /* weiter mit der Reserve */ }
+      // 2. Reserve: epg.pw
+      const id = c.id;
       const lists = [];
       for (const date of days) {
         const url = QUELLEN.tv + '?' + new URLSearchParams({ lang: 'de', channel_id: id, date, timezone: 'Europe/Berlin' });
@@ -270,7 +288,7 @@ const Daten = (function () {
         const i = next++, c = channel(wanted[i]);
         if (!c) continue;
         try {
-          results[i] = await loadChannel(c.id, days);
+          results[i] = await loadChannel(c, days);
         } catch (e) {
           results[i] = { value: null, fetched: 0, error: e.message };
         }

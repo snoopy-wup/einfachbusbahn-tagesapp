@@ -118,7 +118,7 @@ App.tabs.tv = function (root) {
         : UI.empty(hidden.length ? 'Deine Sender sind alle Bezahlsender und gerade ausgeblendet.' : 'Noch keine Sender gewählt.'),
       hidden.length ? h('p', { class: 'muted small foot hidden-note' }, 'Ausgeblendete Bezahlsender: ' + hidden.join(', ')) : null,
       choose,
-      h('p', { class: 'muted small foot' }, 'Programmdaten: epg.pw, ohne Gewähr.')
+      h('p', { class: 'muted small foot' }, 'Programmdaten: free-epg.de, ohne Gewähr.')
     ].filter(Boolean));
   }
 

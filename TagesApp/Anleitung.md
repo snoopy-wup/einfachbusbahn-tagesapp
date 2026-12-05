@@ -90,14 +90,14 @@ Sobald wieder Daten kommen, verschwindet der Balken.
 |---|---|---|---|
 | Nachrichten | tagesschau.de | höchstens alle 5 Minuten je Ausgabe | Laut Beschreibung eines Gemeinschaftsprojekts privat und nicht kommerziell erlaubt, Veröffentlichen nicht, höchstens 60 Abrufe je Stunde |
 | Nachrichten | dw.com, heise.de | höchstens alle 5 Minuten | Bedingungen nicht geprüft |
-| Fernsehen | epg.pw | je Sender alle 3 Stunden | Nur persönlicher Gebrauch. Der Betreiber nennt die Daten „zu Testzwecken“ und maschinell aufbereitet |
+| Fernsehen | free-epg.de, von einem GitHub-Auftrag in kleine Dateien je Sender umgesetzt (`raw.githubusercontent.com`, Zweig `tvdaten`); Reserve epg.pw | je Sender alle 3 Stunden; die Dateien erneuert GitHub alle 3 Stunden | Nur persönlicher Gebrauch. free-epg.de nennt keine Nutzungsbedingungen. epg.pw antwortet seit dem 04.12.2026 nicht mehr (Cloudflare-Fehler 522) |
 | ETF-Kurse | alphavantage.co | siehe oben | eigener Schlüssel, Bedingungen des Anbieters |
 | ISIN nachschlagen | twelvedata.com | je ISIN höchstens einmal am Tag | Kostenloser Zugang laut Anbieter nicht für gewerbliche Nutzung |
 | Bus & Bahn | VRR | laufend, mit Grenze | siehe unten |
 
 Die frühere Fassung nutzte weitere Quellen (Deutschlandfunk, ZDFheute, WZ, Yahoo Finance, free-epg.de). Sie erlauben den Abruf direkt aus dem Browser nicht.
 
-**Was nach außen geht:** Jede Quelle sieht die Netzadresse des iPhones. Alpha Vantage bekommt außerdem Börsenkürzel, Suchwort und Schlüssel, Twelve Data eine gesuchte ISIN, epg.pw die Nummern der gewählten Sender, der VRR die Suchen. Beträge, gemerkte Orte und Listen bleiben auf dem Gerät. GitHub liefert die Seiten aus.
+**Was nach außen geht:** Jede Quelle sieht die Netzadresse des iPhones. Alpha Vantage bekommt außerdem Börsenkürzel, Suchwort und Schlüssel, Twelve Data eine gesuchte ISIN, GitHub (raw.githubusercontent.com) den Namen der gewählten Sender, epg.pw nur als Reserve deren Nummern, der VRR die Suchen. Beträge, gemerkte Orte und Listen bleiben auf dem Gerät. GitHub liefert die Seiten aus.
 
 ## VRR-Nutzungsvereinbarung (gilt für Bus & Bahn in beiden Apps)
 

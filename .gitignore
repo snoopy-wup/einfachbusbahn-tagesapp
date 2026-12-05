@@ -7,6 +7,9 @@
 !/.nojekyll
 !/EinfachBusBahn/
 !/TagesApp/
+!/Familie/
+!/tools/
+!/.github/
 
 # nicht veröffentlichen: Zwischenspeicher und Erzeugtes
 /TagesApp/cache/

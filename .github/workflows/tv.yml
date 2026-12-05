@@ -1,0 +1,45 @@
+name: Fernsehprogramm
+
+# Holt mehrmals täglich das Programm von free-epg.de, setzt es in kleine Dateien je Sender um und legt sie auf dem Zweig "tvdaten" ab
+# (nur dieser Zweig wird jedes Mal ersetzt, der Verlauf des Projekts wächst dadurch nicht). Die TagesApp liest die Dateien von dort:
+# https://raw.githubusercontent.com/snoopy-wup/einfachbusbahn-tagesapp/tvdaten/kanal/<sender>.json
+on:
+  schedule:
+    - cron: '25 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fernsehprogramm
+  cancel-in-progress: false
+
+jobs:
+  programm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Prüfungen
+        run: python tools/test_tv_umsetzer.py
+
+      - name: Programm holen und umsetzen
+        run: python tools/tv_umsetzer.py --ziel ausgabe/kanal
+
+      - name: Auf dem Zweig tvdaten ablegen
+        working-directory: ausgabe
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q -b tvdaten
+          git config user.name "tv-umsetzer"
+          git config user.email "tv-umsetzer@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Programm $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" tvdaten

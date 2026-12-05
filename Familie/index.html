@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SmartSenior">
+  <title>SmartSenior Familie</title>
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="icon" href="icon.png">
+  <style>
+    :root { color-scheme: light dark; font-family: -apple-system, Roboto, Arial, sans-serif; }
+    body { margin: 0; padding: 18px; background: #f4f2ec; color: #1d1d1b; }
+    @media (prefers-color-scheme: dark) { body { background: #121212; color: #eee; } }
+    h1 { font-size: 24px; margin: 0 0 10px; }
+    p { margin: 8px 0; line-height: 1.45; font-size: 18px; }
+    .box { border: 4px solid #c4161c; border-radius: 16px; padding: 12px 14px; margin: 14px 0; }
+    .box h2 { margin: 0 0 6px; font-size: 22px; color: #c4161c; }
+    .box ol { margin: 6px 0 6px 22px; padding: 0; line-height: 1.5; font-size: 18px; }
+    .ok { border-color: #1b7f35; } .ok h2 { color: #1b7f35; }
+    .info { border-color: #1458b8; } .info h2 { color: #1458b8; }
+    button { display: block; width: 100%; font-size: 20px; font-weight: 700; padding: 15px; margin: 12px 0; border: 0; border-radius: 14px; color: #fff; background: #1b7f35; }
+    .small { font-size: 14px; opacity: .75; }
+  </style>
+</head>
+<body>
+  <h1>SmartSenior Familie</h1>
+  <div id="state" class="box info" role="status"><h2>Verbinde mit dem Handy …</h2></div>
+  <div id="more"></div>
+  <button id="again" style="display:none">Noch einmal versuchen</button>
+  <p class="small" id="foot"></p>
+  <script src="start.js"></script>
+</body>
+</html>

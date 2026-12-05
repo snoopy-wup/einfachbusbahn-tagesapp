@@ -1,7 +1,7 @@
 /* Damit die App auch bei schlechtem Empfang startet: immer zuerst frisch laden, sonst die gemerkte Fassung.
    Nur die Dateien der App; Daten merkt sich die App selbst. Läuft nur über https (oder auf localhost). */
 'use strict';
-const NAME = 'tagesapp-2';
+const NAME = 'tagesapp-3';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'common.js', 'quellen.js', 'tv-sender.js', 'daten.js', 'news.js', 'etf.js', 'tv.js',
   'bezahlsender.txt', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', '../EinfachBusBahn/config.js', '../EinfachBusBahn/ui.js',
   '../EinfachBusBahn/ui.css', '../EinfachBusBahn/vrr-api.js', '../EinfachBusBahn/vrr.js', '../EinfachBusBahn/vrr.css'];
