@@ -2,7 +2,7 @@
 
    art: "direkt"  das Gerät ruft den Feed selbst ab (die Adresse muss dafür auch in index.html bei "connect-src" stehen)
         "umweg"   der Feed erlaubt das nicht: ein GitHub-Auftrag holt ihn (tools/news_umsetzer.py, .github/workflows/news.yml)
-        "seite"   es gibt keinen Feed: die App zeigt nur eine Taste, die die Webseite öffnet
+        "seite"   es gibt keinen Feed, oder er ist von GitHub aus nicht erreichbar: die App zeigt nur eine Taste, die die Webseite öffnet
 
    Zwischen den Marken steht reines JSON (der GitHub-Auftrag liest es): doppelte Anführungszeichen, kein Komma am Ende, keine Kommentare. */
 'use strict';
@@ -69,12 +69,12 @@ const NACHRICHTEN = /*ANFANG*/[
   {"id": "arbeitsschutz-nrw", "gruppe": "Arbeitsschutz NRW", "name": "Arbeitsschutz NRW", "art": "seite", "url": "https://www.arbeitsschutz.nrw.de/"},
   {"id": "mags", "gruppe": "Arbeitsschutz NRW", "name": "MAGS NRW", "art": "seite", "url": "https://www.mags.nrw/arbeitsschutzverwaltung-nrw"},
   {"id": "bezreg-koeln-as", "gruppe": "Arbeitsschutz NRW", "name": "BR Köln Arbeitsschutz", "art": "seite", "url": "https://www.bezreg-koeln.nrw.de/themen/arbeitsschutz"},
-  {"id": "bezreg-koeln", "gruppe": "Arbeitsschutz NRW", "name": "BR Köln Presse", "art": "umweg", "url": "https://www.bezreg-koeln.nrw.de/pressemitteilungen-und-pressedatenbank/rss.xml"},
+  {"id": "bezreg-koeln", "gruppe": "Arbeitsschutz NRW", "name": "BR Köln Presse", "art": "seite", "url": "https://www.bezreg-koeln.nrw.de/pressemitteilungen-und-pressedatenbank"},
 
   {"id": "polizei-w", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "Polizei Wuppertal", "art": "umweg", "url": "https://www.presseportal.de/rss/polizei/r/wuppertal.rss2"},
   {"id": "stadt-presse", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "Stadt Wuppertal Presse", "art": "seite", "url": "https://www.wuppertal.de/rathaus-buergerservice/verwaltung/pressebereich/index.php"},
   {"id": "wuppertal-aktuell", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "Wuppertal Aktuell", "art": "seite", "url": "https://www.wuppertal.de/vv/produkte/000.5/Wuppertal_aktuell.php"},
-  {"id": "brd", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "BR Düsseldorf", "art": "umweg", "url": "https://www.brd.nrw.de/pressemitteillungen-rss-feed.xml"},
+  {"id": "brd", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "BR Düsseldorf", "art": "seite", "url": "https://www.brd.nrw.de/presse/pressemitteilungen"},
   {"id": "ihk", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "Bergische IHK", "art": "direkt", "url": "https://www.ihk.de/blueprint/servlet/feed/1406628"},
   {"id": "wifoe", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "Wirtschaftsförderung", "art": "seite", "url": "https://www.wf-wuppertal.de/index.php"},
   {"id": "wifoe-meldungen", "gruppe": "Wuppertal: Behörden & Wirtschaft", "name": "WiFö Meldungen", "art": "seite", "url": "https://www.wuppertal.de/microsite/WiFoe/aktuelles/News-WiFoe.php"},

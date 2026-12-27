@@ -66,7 +66,7 @@ Darüber tippt man wie bisher frei eine Haltestelle, Straße oder ein Ziel ein.
 
 - **Nachrichten:** oben die Quelle antippen; eine Meldung antippen öffnet sie beim Anbieter. Bei mehr als acht Quellen lässt sich die obere Zeile seitlich wischen.
   **„Quellen“** (neben dem Stand) öffnet die Auswahl mit 64 Einträgen nach Themen: ankreuzen, dann „Fertig“. Nur Angekreuztes wird angezeigt und vom iPhone abgerufen; die Wahl bleibt auf dem Gerät. Ohne eigene Wahl sind es tagesschau, NRW, Deutsche Welle, Wirtschaft und heise online.
-  Drei Arten von Einträgen: Die meisten Feeds holt ein Auftrag bei GitHub etwa alle 30 Minuten (oft mit Verspätung), wenige holt das iPhone selbst, und Einträge „kein Feed“ öffnen nur die Webseite.
+  Drei Arten von Einträgen: Die meisten Feeds holt ein Auftrag bei GitHub etwa alle 30 Minuten (oft mit Verspätung), wenige holt das iPhone selbst, und Einträge „öffnet nur die Webseite“ haben keine Meldungsliste in der App.
 - **ETF:** „ETF hinzufügen“, suchen und möglichst **Xetra** wählen. Betrag, Kaufdatum und Kaufkurs sind freiwillig; mit ihnen zeigt die App Wert und Gewinn. Antippen zeigt das Diagramm (1 Woche bis gesamte Zeit); mit dem Finger darüberfahren zeigt einzelne Werte.
 - **TV:** Jetzt, 20:15, 22:00 oder eigene Uhrzeit, heute oder morgen. „Sender wählen“ legt Auswahl und Reihenfolge fest. Antippen zeigt Beschreibung und spätere Sendungen.
   **Bezahlsender Mit / Ohne:** „Ohne“ blendet Bezahlsender in der Liste und bei „Sender wählen“ aus; die Auswahl bleibt erhalten.

@@ -64,7 +64,7 @@ App.tabs.news = function (root) {
     if (s.art === 'seite') {
       out.replaceChildren(bar(s.gruppe), h('div', { class: 'card' },
         h('p', { class: 'news-title' }, s.name),
-        h('p', { class: 'muted' }, 'Diese Seite bietet keinen Nachrichten-Feed. Du kannst sie im Browser öffnen.'),
+        h('p', { class: 'muted' }, 'Diese Quelle lässt sich hier nicht als Nachrichtenliste laden. Du kannst sie im Browser öffnen.'),
         h('a', { class: 'btn primary wide', href: s.url, target: '_blank', rel: 'noopener noreferrer', onclick: () => UI.toast(s.name + ' wird im Browser geöffnet …') }, 'Seite öffnen')));
       return;
     }
@@ -144,7 +144,7 @@ App.tabs.news = function (root) {
       const n = chosen().size;
       count.textContent = n + ' von ' + NACHRICHTEN.length + ' Quellen ausgewählt';
     };
-    const note = s => [s.hinweis, s.art === 'seite' ? 'kein Feed, öffnet die Webseite' : s.art === 'umweg' ? 'etwa alle 30 Minuten neu' : ''].filter(Boolean).join(' · ');
+    const note = s => [s.hinweis, s.art === 'seite' ? 'öffnet nur die Webseite' : s.art === 'umweg' ? 'etwa alle 30 Minuten neu' : ''].filter(Boolean).join(' · ');
 
     function row(s, on) {
       const box = h('input', { type: 'checkbox' });
