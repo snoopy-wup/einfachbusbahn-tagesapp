@@ -102,7 +102,7 @@ const Daten = (function () {
     return (space > 0 ? cut.slice(0, space) : cut).replace(/[ ,;:.]+$/, '') + ' …';
   };
 
-  D.parseFeed = function (xml, limit = 30) {
+  D.parseFeed = function (xml, base = '', limit = 30) {
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw new Error('Die Nachrichtenquelle liefert gerade nichts Lesbares.');
     const nodes = [...doc.getElementsByTagName('item'), ...doc.getElementsByTagName('entry')];
@@ -117,7 +117,8 @@ const Daten = (function () {
         return '';
       };
       const href = all('link').find(l => l.hasAttribute('href') && (l.getAttribute('rel') || 'alternate') === 'alternate');
-      const link = href ? href.getAttribute('href').trim() : text('link');
+      let link = href ? href.getAttribute('href').trim() : text('link');
+      if (base && link.startsWith('/')) link = new URL(link, base).href; // manche Feeds nennen nur den Pfad
       const title = D.plainText(text('title'), 220);
       if (!title || !/^https?:\/\//i.test(link) || seen.has(link)) continue;
       seen.add(link);
@@ -127,17 +128,57 @@ const Daten = (function () {
     return items.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, limit);
   };
 
+  /* Welche Quellen angezeigt und abgerufen werden, bleibt auf dem Gerät. Ohne eigene Wahl gelten die mit "standard". */
+  const PICK = 'news.selected';
+  D.newsDefault = () => NACHRICHTEN.filter(s => s.standard).map(s => s.id);
+  /** Die gewählten Quellen in der Reihenfolge der Liste; Quellen, die es nicht mehr gibt, fallen weg */
+  D.newsSelected = function () {
+    const saved = store.get(PICK, null);
+    const want = new Set(Array.isArray(saved) ? saved : D.newsDefault());
+    return NACHRICHTEN.filter(s => want.has(s.id)).map(s => s.id);
+  };
+  D.newsSelect = function (ids) {
+    const want = new Set(ids);
+    const list = NACHRICHTEN.filter(s => want.has(s.id)).map(s => s.id);
+    if (!store.set(PICK, list)) return false;
+    // was nicht mehr gewählt ist, wird auch nicht aufgehoben
+    for (const s of NACHRICHTEN) {
+      if (want.has(s.id)) continue;
+      drop('news.' + s.id);
+      store.set('cache.news.' + s.id, null);
+    }
+    return true;
+  };
+
+  /** Die Datei des GitHub-Auftrags. Nur Meldungen mit Überschrift und echter Netzadresse. */
+  D.newsDatei = function (answer) {
+    const stand = Date.parse(answer && answer.stand);
+    const items = (Array.isArray(answer && answer.items) ? answer.items : [])
+      .filter(i => i && typeof i.title === 'string' && i.title && /^https?:\/\//i.test(i.link))
+      .map(i => ({ title: i.title, link: i.link, teaser: typeof i.teaser === 'string' ? i.teaser : '', date: Number.isFinite(i.date) ? i.date : null }));
+    return { items, stand: Number.isFinite(stand) ? stand : 0 };
+  };
+
   async function news(id) {
-    const source = QUELLEN.nachrichten.find(s => s.id === id);
+    const source = NACHRICHTEN.find(s => s.id === id);
     if (!source) throw new Error('Diese Nachrichtenquelle gibt es nicht mehr.');
+    if (source.art === 'seite') throw new Error('Diese Seite hat keinen Feed.');
     const fail = 'Die Nachrichtenquelle antwortet gerade nicht.';
     // höchstens alle 5 Minuten: tagesschau erlaubt höchstens 60 Abrufe je Stunde
     const r = await D.cached('news.' + id, e => D.now() - e.f < 5 * MIN, async () => {
-      const items = D.parseFeed(await D.get(source.url, 'text', fail));
+      if (source.art === 'umweg') {
+        const file = D.newsDatei(await D.get(QUELLEN.newsDaten + id + '.json', 'json',
+          'Diese Quelle ist gerade nicht verfügbar. Neue Quellen brauchen bis zu einer Stunde.'));
+        if (!file.items.length) throw new Error(fail);
+        return file;
+      }
+      const items = D.parseFeed(await D.get(source.url, 'text', fail), source.url);
       if (!items.length) throw new Error(fail);
-      return items;
+      return { items, stand: 0 };
     }, 2 * MIN);
-    return { data: r.value, fetched: r.fetched, stale: r.stale, error: r.error };
+    const value = Array.isArray(r.value) ? { items: r.value, stand: 0 } : r.value; // Stand aus einer früheren Fassung
+    // beim Umweg zählt, wann GitHub den Feed geholt hat, nicht wann das Gerät die Datei las
+    return { data: value.items, fetched: value.stand || r.fetched, stale: r.stale, error: r.error, relay: source.art === 'umweg' };
   }
 
   /* ---------- Fernsehprogramm ---------- */
@@ -513,7 +554,6 @@ const Daten = (function () {
 
   /* ---------- eine Stelle für alle Reiter ---------- */
   D.api = async function (path, p = {}) {
-    if (path === 'sources') return { news: QUELLEN.nachrichten.map(s => ({ id: s.id, name: s.name })) };
     if (path === 'news') return news(p.source);
     if (path === 'tv') return tv(p.channels);
     if (path === 'tv/channels') return tvChannels();

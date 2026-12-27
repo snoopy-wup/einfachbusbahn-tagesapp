@@ -78,3 +78,11 @@ details.later > div { padding: 0 14px 12px 74px; }
 .searchgo { margin-top: 10px; }
 .hits { margin-top: 12px; }
 .keycard .strong { font-weight: 700; font-size: 19px; }
+
+/* Quellen wählen */
+.standtools { display: flex; align-items: center; gap: 6px; }
+.stand .btn .icon { width: 20px; height: 20px; }
+.picked { margin: 0 4px 6px; }
+.source-row { margin: 0; cursor: pointer; }
+.source-row input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
+.source-row .grow > span { display: block; }

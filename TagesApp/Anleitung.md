@@ -64,7 +64,9 @@ Darüber tippt man wie bisher frei eine Haltestelle, Straße oder ein Ziel ein.
 
 ## TagesApp benutzen
 
-- **Nachrichten:** oben die Quelle wählen: tagesschau, NRW, Wirtschaft, Deutsche Welle, heise online. Antippen öffnet die ganze Meldung beim Anbieter.
+- **Nachrichten:** oben die Quelle antippen; eine Meldung antippen öffnet sie beim Anbieter. Bei mehr als acht Quellen lässt sich die obere Zeile seitlich wischen.
+  **„Quellen“** (neben dem Stand) öffnet die Auswahl mit 64 Einträgen nach Themen: ankreuzen, dann „Fertig“. Nur Angekreuztes wird angezeigt und vom iPhone abgerufen; die Wahl bleibt auf dem Gerät. Ohne eigene Wahl sind es tagesschau, NRW, Deutsche Welle, Wirtschaft und heise online.
+  Drei Arten von Einträgen: Die meisten Feeds holt ein Auftrag bei GitHub etwa alle 30 Minuten (oft mit Verspätung), wenige holt das iPhone selbst, und Einträge „kein Feed“ öffnen nur die Webseite.
 - **ETF:** „ETF hinzufügen“, suchen und möglichst **Xetra** wählen. Betrag, Kaufdatum und Kaufkurs sind freiwillig; mit ihnen zeigt die App Wert und Gewinn. Antippen zeigt das Diagramm (1 Woche bis gesamte Zeit); mit dem Finger darüberfahren zeigt einzelne Werte.
 - **TV:** Jetzt, 20:15, 22:00 oder eigene Uhrzeit, heute oder morgen. „Sender wählen“ legt Auswahl und Reihenfolge fest. Antippen zeigt Beschreibung und spätere Sendungen.
   **Bezahlsender Mit / Ohne:** „Ohne“ blendet Bezahlsender in der Liste und bei „Sender wählen“ aus; die Auswahl bleibt erhalten.
@@ -78,7 +80,7 @@ Wird nicht mehr aktualisiert, erscheint **oben auf der angezeigten Seite** ein b
 |---|---|
 | Handy ohne Netz | sofort: „Kein Datenempfang“ |
 | Quelle oder VRR antwortet nicht | beim nächsten misslungenen Abruf |
-| lange nichts Neues | Bus & Bahn 3 Minuten, Nachrichten 12 Minuten, TV 8 Stunden |
+| lange nichts Neues | Bus & Bahn 3 Minuten, Nachrichten 12 Minuten (über GitHub geholte Quellen 3 Stunden), TV 8 Stunden |
 | ETF: mehr als zwei Handelstage kein neuer Kurs, oder Tageslimit erreicht | mit Datum bzw. Hinweis |
 | Bus-&-Bahn-Liste, die nicht von selbst lädt (nach „Früher“/„Später“ oder für eine spätere Zeit) | nach 10 Minuten |
 
@@ -89,7 +91,8 @@ Sobald wieder Daten kommen, verschwindet der Balken.
 | Wofür | Quelle | Abruf | Was dazu bekannt ist |
 |---|---|---|---|
 | Nachrichten | tagesschau.de | höchstens alle 5 Minuten je Ausgabe | Laut Beschreibung eines Gemeinschaftsprojekts privat und nicht kommerziell erlaubt, Veröffentlichen nicht, höchstens 60 Abrufe je Stunde |
-| Nachrichten | dw.com, heise.de | höchstens alle 5 Minuten | Bedingungen nicht geprüft |
+| Nachrichten | dw.com, heise.de, computerbase.de, ihk.de | höchstens alle 5 Minuten | Bedingungen nicht geprüft |
+| Nachrichten | weitere Feeds (Liste in `TagesApp/nachrichten.js`) | GitHub-Auftrag etwa alle 30 Minuten | Der Auftrag legt Überschrift, Anriss (höchstens 200 Zeichen) und Link **öffentlich** auf dem Zweig `newsdaten` ab. Bedingungen der Anbieter nicht geprüft |
 | Fernsehen | free-epg.de, von einem GitHub-Auftrag in kleine Dateien je Sender umgesetzt (`raw.githubusercontent.com`, Zweig `tvdaten`); Reserve epg.pw | je Sender alle 3 Stunden; die Dateien erneuert GitHub alle 3 Stunden | Nur persönlicher Gebrauch. free-epg.de nennt keine Nutzungsbedingungen. epg.pw antwortet seit dem 04.12.2026 nicht mehr (Cloudflare-Fehler 522) |
 | ETF-Kurse | alphavantage.co | siehe oben | eigener Schlüssel, Bedingungen des Anbieters |
 | ISIN nachschlagen | twelvedata.com | je ISIN höchstens einmal am Tag | Kostenloser Zugang laut Anbieter nicht für gewerbliche Nutzung |
@@ -124,7 +127,8 @@ Noch offen: zugewiesener Server, ob der Browser direkt abfragen darf (§ 3.2; so
 ## Ändern und abschalten
 
 - Eine Änderung, die auf GitHub im Zweig `main` ankommt, ist nach wenigen Minuten online.
-- `TagesApp/quellen.js`: Nachrichtenquellen. Neue Adressen müssen den Abruf aus dem Browser erlauben und zusätzlich in `TagesApp/index.html` stehen.
+- `TagesApp/nachrichten.js`: die wählbaren Nachrichtenquellen. Neue Feeds bekommen `"art": "umweg"`; nach dem Hochladen holt der GitHub-Auftrag sie. `"direkt"` nur, wenn der Anbieter den Abruf aus dem Browser erlaubt (Adresse dann auch in `TagesApp/index.html`).
+- Bleiben Nachrichten oder Fernsehprogramm stehen: bei GitHub unter **Actions** nachsehen. GitHub pausiert zeitgesteuerte Aufträge, wenn sich im Projekt 60 Tage nichts ändert; dort lassen sie sich wieder einschalten.
 - `TagesApp/tv-sender.js`: Sender und ihre Nummern bei epg.pw.
 - Alles offline nehmen: bei GitHub im Projekt unter **Settings → Pages** die Veröffentlichung beenden.
 

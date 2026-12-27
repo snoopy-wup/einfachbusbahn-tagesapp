@@ -215,6 +215,8 @@
   let bad = '';
   try { D.parseFeed('<html><body>Fehlerseite'); } catch (e) { bad = e.message; }
   eq('kein Feed', bad.includes('nichts Lesbares'), true);
+  const rel = '<rss><channel><item><title>A</title><link>/x/y</link></item></channel></rss>';
+  eq('Link nur als Pfad', [D.parseFeed(rel, 'https://example.org/feed/1').map(i => i.link), D.parseFeed(rel).length], [['https://example.org/x/y'], 0]);
   eq('lange Texte gekürzt', D.plainText('Wort '.repeat(100), 20), 'Wort Wort Wort Wort …');
 
   /* Fernsehprogramm */
@@ -267,7 +269,7 @@
   /* Abrufe mit nachgestellten Antworten: sparsam, mit altem Stand bei Störungen */
   async function online() {
     if (!['', 'localhost', '127.0.0.1'].includes(location.hostname)) return;
-    const own = () => Object.keys(localStorage).filter(k => /^(cache\.d\.|etf\.|tv\.)/.test(k));
+    const own = () => Object.keys(localStorage).filter(k => /^(cache\.d\.|cache\.news\.|etf\.|tv\.|news\.)/.test(k));
     const keep = new Map(own().map(k => [k, localStorage.getItem(k)]));
     own().forEach(k => localStorage.removeItem(k));
     const real = { fetch: D.fetch, now: D.now, gap: D.gap };
@@ -282,6 +284,11 @@
       if (u.pathname.endsWith('bezahlsender.txt')) return reply('Sky*\n');
       if (u.host === 'www.tagesschau.de') return reply(rss);
       if (u.host === 'api.twelvedata.com') return reply({ data: u.searchParams.get('symbol') === 'IE00B4L5Y983' ? listings : [], status: 'ok' });
+      if (u.pathname.includes('/newsdaten/')) {
+        if (tvFile === 'missing') return { ok: false, json: async () => ({}), text: async () => '' };
+        return reply({ stand: '2026-11-28T09:30:00Z', items: [{ title: 'Umweg', link: 'https://example.org/u', teaser: 'kurz', date: 1 },
+          { title: 'Böse', link: 'javascript:alert(1)' }, { title: '', link: 'https://example.org/l' }] });
+      }
       if (u.host === 'raw.githubusercontent.com') {
         if (tvFile === 'missing') return { ok: false, json: async () => ({}), text: async () => '' };
         const stand = new Date(tvFile === 'stale' ? clock - 40 * 3600000 : clock).toISOString();
@@ -316,6 +323,26 @@
       eq('Neu laden holt wieder', [n.stale, count()], [false, 1]);
       eq('Störung ohne alten Stand', (broken = true, await problem(() => D.api('news', { source: 'dw' }))), 'Die Nachrichtenquelle antwortet gerade nicht.');
       broken = false;
+      D.reset();
+      count();
+
+      /* Auswahl der Quellen */
+      eq('ohne Wahl gelten die Standardquellen', D.newsSelected(), ['tagesschau', 'nrw', 'dw', 'wirtschaft', 'heise']);
+      D.newsSelect(['golem', 'tagesschau', 'gibtsnicht']);
+      eq('Auswahl in der Reihenfolge der Liste, Unbekanntes fällt weg', D.newsSelected(), ['tagesschau', 'golem']);
+      eq('abgewählte Quelle wird nicht aufgehoben', localStorage.getItem('cache.d.news.dw'), null);
+      eq('Auswahl kostet keinen Abruf', count(), 0);
+      let u = await D.api('news', { source: 'golem' });
+      eq('Umweg: Datei von GitHub, ohne fremde Adressen', [u.data.map(i => i.title), u.relay, u.fetched, calls[0].startsWith(QUELLEN.newsDaten + 'golem')], [['Umweg'], true, Date.parse('2026-11-28T09:30:00Z'), true]);
+      count();
+      tvFile = 'missing';
+      eq('Umweg noch nicht eingerichtet', (await problem(() => D.api('news', { source: 'zeit' }))).startsWith('Diese Quelle ist gerade nicht verfügbar'), true);
+      tvFile = 'ok';
+      count();
+      eq('Seite ohne Feed: kein Abruf', [await problem(() => D.api('news', { source: 'finanztip' })), count()], ['Diese Seite hat keinen Feed.', 0]);
+      D.newsSelect([]);
+      eq('alles abgewählt bleibt leer', D.newsSelected(), []);
+      eq('jede Quelle hat Name, Gruppe, Art und https', NACHRICHTEN.filter(s => !(s.id && s.name && s.gruppe && /^(direkt|umweg|seite)$/.test(s.art) && s.url.startsWith('https://'))), []);
       D.reset();
       count();
 
